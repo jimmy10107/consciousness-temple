@@ -3,7 +3,7 @@
 import { heavy } from '../src/core/words.js'; import { tidy, readDef } from '../src/world/say.js';
 const HEAD = { 'Content-Type': 'application/json; charset=utf-8', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'" };
 // 瀏覽器一律不留；只讓前面的 CDN 幫忙擋一下人潮
-const send = (v, status = 200, sec = 0) => new Response(JSON.stringify(v), { status, headers: { ...HEAD, 'Cache-Control': 'no-store', ...(sec ? { 'Vercel-CDN-Cache-Control': `max-age=${sec}` } : {}) } }), no = (why, status = 400, more) => send({ ok: false, why, ...more }, status);
+const send = (v, status = 200, sec = 0) => new Response(JSON.stringify(v), { status, headers: { ...HEAD, 'Cache-Control': sec ? 'public, max-age=0, must-revalidate' : 'no-store', ...(sec ? { 'Vercel-CDN-Cache-Control': `max-age=${sec}` } : {}) } }), no = (why, status = 400, more) => send({ ok: false, why, ...more }, status);
 const enc = new TextEncoder(), B32 = 'abcdefghijklmnopqrstuvwxyz234567', S = crypto.subtle;
 export const b32 = (u8) => { let v = 0, n = 0, s = ''; for (const b of u8) { v = (v << 8) | b; n += 8; while (n >= 5) { s += B32[(v >> (n - 5)) & 31]; n -= 5; } v &= 255; } return s; };
 const un64 = (s) => { const b = atob(s.replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(b, (c) => c.charCodeAt(0)); }, hex = (u8) => [...u8].map((b) => b.toString(16).padStart(2, '0')).join('');

@@ -1,10 +1,10 @@
 // 只有試玩頁會用到：沒有伺服器，照同樣的規則在這一頁裡演一遍。重新整理就清掉。
 // 你同時是送東西的人和顧廟的人，所以可以自己走完整個流程。範例都寫明是範例。
-import { readDef, tidy } from './say.js'; import DATA from '../../world/world.json';
-export function trial(n) {
+import { readDef, tidy } from './say.js';
+export function trial(n, demo) {
   const no = (why) => ({ ok: false, why }), yes = { ok: true }, rid = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => 'abcdefghijklmnopqrstuvwxyz234567'[b & 31]).join(''), day = () => new Date(Date.now() + 288e5).toISOString().slice(0, 10), A = 'examplea23456723', B = 'exampleb23456723';
   const boards = [['wish', '許願池', '想要一個可以{0}的地方', [['想要一個可以＿＿的地方', 16]], 'wish'], ['swap', '技能交換', '我會{0}，想學{1}', [['我會', 12], ['想學', 12]], 'swap'], ['plan', '議事亭', '我提議{0}', [['我提議', 30]], 'vote']].map(([id, title, say, f, act]) => ({ id, def: { title, say, fields: f.map(([label, max]) => ({ label, max })) }, act, state: 'open' }));
-  const cards = [['wish', A, ['曬太陽（範例）']], ['wish', B, ['跟陌生人一起發呆（範例）']], ['swap', A, ['煮湯（範例）', '剪影片']], ['plan', B, ['溪邊多種竹子（範例）']]].map(([board, owner, f]) => ({ id: rid(), board, owner, f, state: 'open', marks: {}, day: day() })), isles = [{ id: rid(), owner: A, code: DATA.builds.demo_garden, parts: 81, state: 'open', day: day() }], news = [], flags = { writing: true, building: true }; let stones = 71, grove = true; const lights = { 0: 5, 1: 3, 2: 4, 3: 6 };
+  const cards = [['wish', A, ['曬太陽（範例）']], ['wish', B, ['跟陌生人一起發呆（範例）']], ['swap', A, ['煮湯（範例）', '剪影片']], ['plan', B, ['溪邊多種竹子（範例）']]].map(([board, owner, f]) => ({ id: rid(), board, owner, f, state: 'open', marks: {}, day: day() })), isles = [{ id: rid(), owner: A, code: demo, parts: 81, state: 'open', day: day() }], news = [], flags = { writing: true, building: true }; let stones = 71, grove = true; const lights = { 0: 5, 1: 3, 2: 4, 3: 6 };
   const pub = (c) => ({ id: c.id, owner: c.owner, f: c.f, state: c.state, taker: c.taker, isle: c.isle, warm: Math.min(3, Object.values(c.marks).filter((m) => m.kind === 'me').length) }), live = (id) => boards.find((b) => b.id === id && b.state === 'open'), log = (what, ref) => news.unshift({ day: day(), what, ref });
   const wait = (v) => new Promise((r) => setTimeout(() => r(v), 180));
   n.get = async (path) => wait((() => { const [, a, b] = path.split('?')[0].split('/'); if (a === 'world') return { ok: true, day: day(), now: Date.now(), ...flags, meet: null, roads: { grove: { open: grove, part: stones } }, council: true, lights, boards: boards.filter((q) => q.state === 'open'), isles: [], news: news.slice(0, 8).map((q) => { const c = cards.find((k) => k.id === q.ref); return { ...q, say: c ? { b: c.board, f: c.f } : null }; }) };

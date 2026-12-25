@@ -6,7 +6,7 @@ const COOKIE = /\.vercel\.app$/.test(globalThis.location?.hostname || '') ? 'sam
 const KEY = 'yishi.key.1', S = () => crypto.subtle, enc = new TextEncoder(), ALG = { name: 'ECDSA', namedCurve: 'P-256' };
 const b64 = (u8) => btoa(String.fromCharCode(...u8)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''), un64 = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
 const b32 = (u8) => { let v = 0, n = 0, s = ''; for (const b of u8) { v = (v << 8) | b; n += 8; while (n >= 5) { s += 'abcdefghijklmnopqrstuvwxyz234567'[(v >> (n - 5)) & 31]; n -= 5; } v &= 255; } return s; };
-export function createNet({ base = '/api', origin = globalThis.location?.origin, store = globalThis.localStorage, fetch: go = (...a) => fetch(...a) } = {}) {
+export function createNet({ base = '/api', origin = globalThis.location?.origin, store = globalThis.localStorage, fetch: go = (...a) => fetch(...a), demo } = {}) {
   let me = null, skew = 0, saved = true; const n = { get id() { return me && me.id; }, get saved() { return saved; } };
   const off = { ok: false, why: 'off' };
   async function http(path, init) { const c = new AbortController(), t = setTimeout(() => c.abort(), 9000); try { const r = await go(base + path, { credentials: COOKIE, cache: 'no-store', referrerPolicy: 'no-referrer', redirect: 'error', ...init, signal: c.signal }); const v = await r.json(); return v && typeof v.ok === 'boolean' ? v : off; } catch { return off; } finally { clearTimeout(t); } }
@@ -20,5 +20,5 @@ export function createNet({ base = '/api', origin = globalThis.location?.origin,
   let wrote = 0; n.get = (path) => http(Date.now() - wrote < 6e4 ? path + (path.includes('?') ? '&' : '?') + 'v=' + wrote : path); n.post = (path, v) => http(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(v) });
   n.envelope = async (a, v) => { const b = JSON.stringify({ a, t: Date.now() + skew, n: b64(crypto.getRandomValues(new Uint8Array(15))), o: origin, v }); return { k: me.k, s: b64(new Uint8Array(await S().sign({ name: 'ECDSA', hash: 'SHA-256' }, me.sk, enc.encode(b)))), b }; };
   n.do = async (a, v = {}) => { try { await n.key(true); } catch { return off; } let r = await n.post('/do', await n.envelope(a, v)); if (r.why === 'time' && Number.isFinite(r.now)) { skew = r.now - Date.now(); r = await n.post('/do', await n.envelope(a, v)); } if (r.ok && a !== 'me' && a !== 'queue') wrote = Date.now(); return r; };
-  return __PREVIEW__ ? trial(n) : n;
+  return __PREVIEW__ ? trial(n, demo) : n;
 }

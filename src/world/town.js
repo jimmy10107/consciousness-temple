@@ -3,7 +3,7 @@
 import { heavy } from '../core/words.js'; import { tidy, readDef, line, nameOf, secret } from './say.js'; import { createNet } from './net.js'; import * as ai from './ai.js';
 const fill = (s, v) => s.replace(/\{(\w+)\}/g, (m, k) => (k in v ? v[k] : m));
 export function createTown(c, W, h) {
-  const { Q, We } = c, t = We.town, D = W.data, net = createNet(), isle = W.yards.isle, T = { net, on: false, world: null, visiting: null }; let mine = null, marks = {};
+  const { Q, We } = c, t = We.town, D = W.data, net = createNet({ demo: D.builds.demo_garden }), isle = W.yards.isle, T = { net, on: false, world: null, visiting: null }; let mine = null, marks = {};
   const el = c.el, words = (r) => t.why[r.why] || t.why.off, P = (b, s, cls = '') => { const p = el('p', cls, s); b.append(p); return p; };
   const btn = (label, fn, plain) => { const b = Q.button({ label, plain }); b.addEventListener('click', async () => { if (b.disabled) return; b.disabled = true; try { await fn(b); } finally { b.disabled = false; } }); return b; };
   const shut = (f, close) => { const x = Q.button({ label: We.world.close }); x.addEventListener('click', () => close(null)); f.append(x); return x; };
