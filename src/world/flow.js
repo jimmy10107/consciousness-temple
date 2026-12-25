@@ -1,5 +1,5 @@
 // 廟外怎麼走：進場、走到哪裡能做什麼、蓋東西、分享、地圖。畫面上只在需要的時候出現字和按鈕。
-import { T, PARTS } from './core.js'; import * as store from './store.js'; import { openMap } from './map.js';
+import { T, PARTS } from './core.js'; import * as store from './store.js'; import * as ai from './ai.js'; import { openMap } from './map.js';
 const REPO = 'https://github.com/jimmy10107/consciousness-temple', near = (c, a, r) => Math.hypot(c.x - a[0], c.z - a[1]) < r, fill = (s, v) => s.replace(/\{(\w+)\}/g, (m, k) => (k in v ? v[k] : m));
 let memo = null, visit = null, backAt = null;           // visit：網址帶進來的那塊地
 const readLink = () => { const m = /^#p=([\w-]{4,11000})$/.exec(location.hash); if (!m) return null; history.replaceState(null, '', location.pathname + location.search); return m[1]; };
@@ -44,7 +44,7 @@ function roam(c, W, ctl) {
     const list = [];
     for (const q of D.districts) if (q.state === 'open' && q.lamp !== undefined && !W.lampLit[q.lamp]) { const a = W.lampAt(q.lamp); if (a && Math.hypot(ctl.x - a[0], ctl.z - a[2]) < 4.5) list.push(['lamp' + q.lamp, t.light, () => lightUp(q)]); else if (near(ctl, q.at, q.r * 0.75)) lightUp(q); }
     if (Math.abs(ctl.x) < 7 && ctl.z > 5 && ctl.z < 16) list.push(['temple', t.enterTemple, gate]);
-    const p = plotAt(); if (p === mine) list.push(['build', mine.core.count ? t.buildMore : t.build, () => build()], ...(mine.core.count ? [['share', t.share, share, true]] : []));
+    const p = plotAt(); if (p === mine) list.push(['build', mine.core.count ? t.buildMore : t.build, () => build()], ...(mine.core.count ? [['share', t.share, share, true]] : []), ['ai', t.ai, askAi, true]);
     if (p === guest && guest.core.count) list.push(memo.guest ? ['bye', t.guestBye, () => { memo.guest = ''; visit = null; guest.core.clear(); guest.core.nav(); guest.redraw(); keep(); say(t.guestGone); }, true] : ['keep', t.guestKeep, () => { memo.guest = guest.core.save(); keep(); say(t.guestKept); }]);
     if (near(ctl, [0, 60.5], 6) && memo.stones.length < 100) list.push(stoneToday() ? null : ['stone', t.stone, stone]);
     const n = D.districts.find((q) => q.id === 'night'); if (n && near(ctl, [44.5, 7.5], 11)) list.push(['sit', t.sit, sit]);
@@ -87,6 +87,16 @@ function roam(c, W, ctl) {
   function after() { mine.redraw(0); memo.mine = mine.core.count ? mine.core.save() : ''; if (!keep()) say2(t.noStore); tray && tray.mark && tray.mark(); }
   function tapBuild(x, y) { const h = pick(x, y); if (!h) return; const before = mine.core.count ? mine.core.save() : ''; if (removing) { if (h.part < 0) return; mine.core.take(h.part); c.cue('step'); } else { const r = mine.core.put(part, h.x, h.z, h.y, rot); if (r === -2) return say2(t.full); if (r < 0) return say2(t.noRoom); c.cue('wood'); if (part === T.lamp || part === T.lantern) c.cue('light'); } undo.push(before); if (undo.length > 60) undo.shift(); W.ghost(null); after(); }
   function finish() { document.body.classList.remove('building'); tray.hidden = true; tray.replaceChildren(); W.ghost(null); ctl.onHover = null; mine.core.nav(); let at = [mine.ox + 12, mine.oz + 25.2]; ctl.put(at[0], at[1], 0); ctl.build(null); mode = 'walk'; acts = ''; Q.clear(); if (mine.core.count) say(t.built, 5); }
+
+  // ---------- 請自己的 AI 幫忙拼：複製說明，貼回清單 ----------
+  function askAi() {
+    Q.open((b, f, close) => {
+      Q.heading(b, t.aiTitle); t.aiLines.forEach((s) => b.append(c.el('p', '', s))); const area = (cls, label, rows, max) => { const id = 'ai-' + cls, l = c.el('label', 'lab', label), a = c.el('textarea', 'code ' + cls); l.htmlFor = a.id = id; a.rows = rows; a.maxLength = max; a.autocomplete = 'off'; a.spellcheck = false; b.append(l, a); return a; };
+      const wish = area('wish', t.aiWish, 2, 200); wish.placeholder = t.aiExample; const copy = Q.button({ label: t.aiCopy }); b.append(copy); const back = area('back', t.aiBack, 4, 200000), note = c.el('p', 'note', t.aiSafe); note.setAttribute('role', 'status'); b.append(note);
+      copy.addEventListener('click', async () => { const s = ai.brief(core, wish.value.trim()); try { await navigator.clipboard.writeText(s); note.textContent = t.aiCopied; } catch { back.value = s; back.focus(); back.select(); note.textContent = t.copyHand; } });
+      const go = Q.button({ label: mine.core.count ? t.aiReplace : t.aiGo }); go.addEventListener('click', () => { const r = ai.read(back.value); if (!r || !r.list.length) { note.textContent = t.aiBad; back.focus(); return; } const before = mine.core.count ? mine.core.save() : '', miss = ai.lay(mine.core, r.list) + r.bad; close('ok'); build(); undo.push(before); after(); text([{ text: fill(miss ? t.aiSome : t.aiDone, { n: mine.core.count, m: miss }), hold: 7 }]); }); f.append(go); const x = Q.button({ label: t.close }); x.addEventListener('click', () => close('ok')); f.append(x); return wish;
+    });
+  }
 
   // ---------- 分享、送進世界 ----------
   function share() {
