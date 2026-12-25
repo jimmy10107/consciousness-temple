@@ -1,0 +1,17 @@
+// 官方建物的產生器：node tools/author.mjs -> 把作品碼寫進 world/world.json 的 builds
+// 想加新的地，不用改這支。在網站上蓋好，把作品碼放進 world/plots/ 就可以，見 CONTRIBUTING.md
+import fs from 'fs'; import { initWorld, T } from '../src/world/core.js';
+const w = await initWorld(fs.readFileSync('core/out/world.wasm')), p = w.newPlot(0, 0, 0, 0, 0), out = {};
+const make = (name, f) => { p.clear(); f((t, x, z, y = 0, r = 0) => { const h = p.put(T[t], x, z, y, r, 1); if (h < 0) throw new Error(`${name}: ${t} ${x},${z},${y} -> ${h}`); return h; }); out[name] = p.save(); console.log(name, p.count, '件', out[name].length, '字'); };
+const rect = (x0, z0, x1, z1, f) => { for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) f(x, z); };
+// 守夜亭：五乘五的亭，臨水一側空著
+make('night', (a) => { rect(9, 9, 13, 13, (x, z) => a('slab', x, z)); for (const [x, z] of [[9, 9], [13, 9], [9, 13], [13, 13]]) a('pillar', x, z, 1); a('roof5', 9, 9, 9); a('bench', 10, 10, 1); a('jar', 7, 13); a('lantern', 15, 13); a('rock', 16, 8); a('rock', 6, 8, 0, 1); a('bamboo', 5, 7); a('bamboo', 5, 9, 0, 1); a('bamboo', 6, 6, 0, 2); a('grass', 7, 9); a('grass', 15, 9); for (const [x, z] of [[11, 14], [11, 15], [11, 16], [10, 17], [10, 18]]) a('slab', x, z); });
+// 橋：平板石橋，四座橋墩
+make('bridge', (a) => { for (let z = 6; z <= 17; z++) for (const x of [11, 12]) a('slab', x, z); for (const z of [8, 11, 12, 15]) for (const x of [10, 13]) a('pier', x, z); a('lamp', 9, 5); a('lamp', 14, 18); a('stele', 14, 5); });
+// 工坊的牌子、示範地
+make('demo_house', (a) => { rect(6, 6, 14, 13, (x, z) => a('slab', x, z)); for (let x = 6; x <= 14; x++) { if (x === 10) continue; a(x % 2 ? 'wall' : 'lattice', x, 6, 1, 0); } for (let z = 7; z <= 12; z++) { a(z % 2 ? 'lattice' : 'wall', 6, z, 1, 1); a(z % 2 ? 'lattice' : 'wall', 14, z, 1, 1); } for (const x of [6, 9, 11, 14]) a('pillar', x, 13, 1); for (const x of [7, 12]) a('pillar', x, 10, 1); a('beam', 6, 13, 9); a('beam', 9, 13, 9); a('beam', 12, 13, 9);
+  for (let z = 6; z <= 13; z++) for (const x of [6, 9, 12]) if (z !== 13) a('gable', x, z, 9); a('lantern', 9, 14); a('lantern', 11, 14); a('jar', 4, 14); a('bench', 9, 8, 1); a('tree', 18, 5); a('rock', 17, 7); a('grass', 18, 7); a('grass', 19, 6); a('grass', 16, 5); rect(16, 15, 19, 18, (x, z) => a('pool', x, z)); a('rock', 20, 17); a('grass', 20, 16); a('grass', 15, 18); a('chime', 5, 17); for (let z = 15; z <= 23; z++) a('slab', 10, z); });
+make('demo_garden', (a) => { rect(10, 10, 12, 12, (x, z) => a('slab', x, z)); for (const [x, z] of [[10, 10], [12, 10], [10, 12], [12, 12]]) a('pillar', x, z, 1); a('roof3', 10, 10, 9); a('lamp', 11, 11, 1);
+  rect(4, 4, 7, 9, (x, z) => a('pool', x, z)); rect(8, 7, 8, 8, (x, z) => a('pool', x, z)); a('deck', 5, 10); a('deck', 5, 11); for (const [x, z] of [[3, 5], [3, 8], [8, 4], [8, 10]]) a('rock', x, z); a('tree', 17, 6); a('tree', 5, 17); a('tree', 19, 18); for (const [x, z] of [[16, 8], [18, 7], [15, 5], [4, 15], [6, 16], [20, 16], [18, 19], [9, 5], [2, 7]]) a('grass', x, z); for (const [x, z] of [[2, 2], [3, 1], [20, 2], [21, 3], [21, 1]]) a('bamboo', x, z);
+  for (let i = 0; i < 6; i++) a('slab', 11, 13 + i); for (let i = 0; i < 4; i++) a('slab', 13 + i, 11); a('bench', 17, 11, 0, 1); a('lantern', 17, 14); a('stair', 8, 17); a('stair', 7, 18); a('stair', 7, 17); a('stair', 7, 17, 2); a('chime', 13, 17); });
+const f = 'world/world.json', j = JSON.parse(fs.readFileSync(f)); j.builds = out; fs.writeFileSync(f, JSON.stringify(j, null, 1).replace(/\[\s+(-?[\d.]+(?:,\s+-?[\d.]+)*)\s+\]/g, (m, a) => '[' + a.replace(/\s+/g, ' ') + ']') + '\n');

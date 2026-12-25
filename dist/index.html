@@ -15,13 +15,13 @@
 <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta property="og:locale" content="zh_TW">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="stylesheet" href="/assets/style.5b4d3bf5c520945f986de969d7ae1357.css">
-<link rel="modulepreload" href="/assets/app.b2e3ca95665583ddd915004dbbb110d3.js">
+<link rel="stylesheet" href="/assets/style.98bdc2accf40a9401638346598e46faa.css">
+<link rel="modulepreload" href="/assets/app.0e7ef408543a69564e2887a713061c24.js">
 <link rel="preload" href="/assets/serif.478b62172fb86e3d4cc66b7bf4869919.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/assets/yspk.1dab02c326bc7f029d477afd3551d9f0.wz" as="fetch" crossorigin>
 <link rel="preload" href="/assets/forms.87feb588526897e678e3015a83ad53e9.wz" as="fetch" crossorigin>
 <link rel="preload" href="/assets/precinct.4c338006fbbf77f28500e5772619a6fb.yspk" as="fetch" crossorigin>
-<script type="module" src="/assets/app.b2e3ca95665583ddd915004dbbb110d3.js"></script>
+<script type="module" src="/assets/app.0e7ef408543a69564e2887a713061c24.js"></script>
 </head>
 <body data-scene="gate" class="loading">
 <canvas id="stage" aria-hidden="true"></canvas>
@@ -30,7 +30,7 @@
 <div id="veil" aria-hidden="true"></div>
 
 <header id="bar">
-  <div class="side"><button type="button" id="skip"></button><button type="button" id="exit"></button></div>
+  <div class="side"><button type="button" id="map" hidden></button><button type="button" id="skip"></button><button type="button" id="exit"></button></div>
   <div class="side"><button type="button" id="about"></button><button type="button" id="help"></button><button type="button" id="sound" data-on="false"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 9.5v5h3.4L12 18.6V5.4L7.4 9.5z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path class="on" d="M15 9.2c1.5 1.6 1.5 4 0 5.600M17.600 6.800c2.900 2.900 2.900 7.500 0 10.400" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><path class="off" d="M15.500 9.500l5 5m0-5l-5 5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></button></div>
 </header>
 
@@ -42,6 +42,7 @@
     <div id="lines" aria-live="polite"></div>
     <div id="acts"></div>
   </section>
+  <section id="tray" hidden></section>
 </main>
 <p id="wait" role="status">天快亮了，等一下。</p>
 <p id="aid">需要有人說話，可以打 <a href="tel:1925">1925</a>，每天 24 小時。</p>

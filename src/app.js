@@ -3,6 +3,8 @@ import COPY from "./copy.json";
 const os_debugShaders = () => new URLSearchParams(location.search).has("shaders");
 import { soundReady, reverbInto, noiseInto, tones, partialInto, hissInto, polished } from "./core/sound.js";
 import { loadPack, prefetch, buildForm } from "./core/packs.js";
+import { createWorld } from "./world/scene.js";
+import { worldScene } from "./world/flow.js";
 import {
   ACESFilmicToneMapping as w0,
   AddEquation as ui,
@@ -4385,6 +4387,11 @@ const hg = () => {}, Xo = () => {};
       uL1: { value: new T(0, 0, 0) },
       uLMax: { value: new le(1, 1) },
       uReflK: { value: 1 },
+      uMist: { value: Array.from({ length: 4 }, () => new je(0, 0, 1, 0)) },
+      uLamps: { value: Array.from({ length: 8 }, () => new je(0, 0, 0, 0)) },
+      uCourt: { value: new le(999, 999) },
+      uNight: { value: 0 },
+      uCut: { value: 0 },
     };
   }
   function dg(r, e, t, n) {
@@ -4418,27 +4425,44 @@ const hg = () => {}, Xo = () => {};
 #include <common>
 #include <dithering_pars_fragment>
 varying vec3 vD; uniform float uHillK;
+#ifdef WORLD
+uniform float uNight;
+#endif
 ${Dh}
-float ridge(float a, float s, float o){ return texture2D(uNoise, vec2(a * s + o, o)).r * 0.62 + texture2D(uNoise, vec2(a * s * 3.1 + o, o * 1.7 + 0.31)).g * 0.27 + texture2D(uNoise, vec2(a * s * 9.0, o + 0.63)).r * 0.11; }
+float ridge(float a, float s, float o){ return texture2D(uNoise, vec2(a * s + o, o)).r * 0.62 + texture2D(uNoise, vec2(a * s * 3.0 + o, o * 1.7 + 0.31)).g * 0.27 + texture2D(uNoise, vec2(a * s * 9.0, o + 0.63)).r * 0.11; }
 void main(){
   vec3 d = normalize(vD);
   vec3 c = skyBase(d);
   float az = atan(d.x, -d.z);
   // 薄雲：橫向拉長
-  float cl = texture2D(uNoise, vec2(az * 0.32 + uTime * 0.0006, d.y * 1.9)).r * 0.6 + texture2D(uNoise, vec2(az * 0.9 - uTime * 0.0004, d.y * 5.2 + 0.4)).g * 0.4;
+  #ifdef WORLD
+  const float KA = 0.3183099, KB = 0.9549297; // 轉一圈剛好接回來，往南看才沒有接縫
+  #else
+  const float KA = 0.32, KB = 0.9;
+  #endif
+  float cl = texture2D(uNoise, vec2(az * KA + uTime * 0.0006, d.y * 1.9)).r * 0.6 + texture2D(uNoise, vec2(az * KB - uTime * 0.0004, d.y * 5.2 + 0.4)).g * 0.4;
   float band = smoothstep(0.03, 0.2, d.y) * smoothstep(0.75, 0.25, d.y);
   c = mix(c, c * 1.13 + uSunCol * 0.05, smoothstep(0.46, 0.74, cl) * band * 0.75);
   if (uHillK > 0.0) {
     vec3 hz = fogTint(d);
     for (int i = 0; i < 3; i++) {
       float fi = float(i);
-      float h = mix(0.125, 0.045, fi / 2.0) * (0.35 + 1.15 * ridge(az, 0.21 + fi * 0.13, 0.17 + fi * 0.29));
+      #ifdef WORLD
+      float RS = 0.1591549 * (fi + 1.0);
+      #else
+      float RS = 0.21 + fi * 0.13;
+      #endif
+      float h = mix(0.125, 0.045, fi / 2.0) * (0.35 + 1.15 * ridge(az, RS, 0.17 + fi * 0.29));
       float k = smoothstep(h + 0.0022, h - 0.0022, d.y);
       vec3 hc = mix(hz, uZen * 0.62, mix(0.20, 0.40, fi / 2.0));
       hc = mix(hc, hz, smoothstep(h * 0.95, 0.0, d.y) * 0.8);
       c = mix(c, hc, k * uHillK);
     }
   }
+  #ifdef WORLD
+  if (uNight > 0.01) { vec2 g = vec2(az * 38.0 * max(0.25, length(d.xz)), d.y * 52.0), id = floor(g), f = fract(g) - 0.5; float h = fract(sin(dot(id, vec2(127.1, 311.7))) * 43758.5453), h2 = fract(h * 91.7); c += vec3(0.75, 0.82, 1.0) * uNight * step(0.86, h) * (0.25 + 0.75 * h2) * smoothstep(0.13, 0.0, length(f - 0.6 * (vec2(h2, fract(h * 37.3)) - 0.5))) * smoothstep(0.10, 0.34, d.y) * (0.8 + 0.2 * sin(uTime * (0.6 + h2) + h * 40.0)); }
+  c = mix(c, fogTint(d), 1.0 - exp(-mistOd(cameraPosition, d, 150.0)));
+  #endif
   gl_FragColor = vec4(c, 1.0);
   ${At}
 }`,
@@ -4569,6 +4593,13 @@ void main(){
 uniform vec3 uZen, uHor, uSunCol, uSunDir;
 uniform float uTime, uFogD, uFogH, uFogY, uFogC, uFogK;
 uniform sampler2D uNoise;
+#ifdef WORLD
+uniform vec4 uMist[4];
+float mistOd(vec3 ro, vec3 rd, float L){ float s = 0.0;
+  for (int i = 0; i < 4; i++) { vec4 m = uMist[i]; if (m.w <= 0.0) break; vec2 d = m.xy - ro.xz; float t = clamp(dot(d, rd.xz) / max(dot(rd.xz, rd.xz), 1e-4), 0.0, L); vec3 p = ro + rd * t; vec2 e = p.xz - m.xy;
+    s += m.w * exp(-dot(e, e) / (m.z * m.z) * 2.4) * exp(-max(p.y - 7.0, 0.0) * 0.11) * clamp((L - t) / m.z + 0.45, 0.0, 1.0); }
+  return s; }
+#endif
 vec3 skyBase(vec3 d){
   float h = max(d.y, 0.0);
   vec3 c = mix(uHor, uZen, 1.0 - exp(-h * 3.0));
@@ -4584,6 +4615,9 @@ float fogOf(vec3 wp){
   float od = uFogD * exp(-uFogH * max(cameraPosition.y - uFogY, 0.0)) * f;
   float n = texture2D(uNoise, wp.xz * 0.021 + vec2(uTime * 0.004, uTime * 0.0016)).r;
   od = od * (0.55 + 0.9 * n) + uFogC * L;
+  #ifdef WORLD
+  od += mistOd(cameraPosition, rd, L) * (0.8 + 0.4 * n);
+  #endif
   return 1.0 - exp(-od);
 }
 vec3 airOf(vec3 col, vec3 wp){ return mix(col, fogTint(normalize(wp - cameraPosition)), fogOf(wp)); }
@@ -4619,6 +4653,9 @@ precision highp float;
 varying vec4 vTint; varying vec4 vLit; varying vec3 vW; varying vec3 vN;
 uniform vec3 uL0, uL1; uniform float uReflK;
 ${Dh}
+#ifdef WORLD
+uniform vec4 uLamps[8]; uniform vec2 uCourt; uniform float uCut;
+#endif
 #ifdef MIRROR
 uniform sampler2D uMirror; uniform vec4 uMirrorBox; uniform float uMirrorOn;
 #endif
@@ -4646,6 +4683,12 @@ uniform float uDissolve; uniform vec2 uDissolveY;
 #endif
 float hash(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
 void main(){
+  #ifdef COURT
+  if (vW.z > -4.6 && vW.y < 0.05 && vN.y > 0.5) { float cn = texture2D(uNoise, vW.xz * 0.11).r * 3.2 + texture2D(uNoise, vW.xz * 0.47).g * 1.3; if (abs(vW.x) > uCourt.x - cn || vW.z > uCourt.y - cn) discard; }
+  #endif
+  #ifdef FLORA
+  if (length(vW - cameraPosition) < uCut) discard;
+  #endif
   vec3 N = normalize(vN); if (!gl_FrontFacing) N = -N;
   vec3 V = normalize(cameraPosition - vW);
   #ifdef DISSOLVE
@@ -4660,6 +4703,18 @@ void main(){
   vec2 uv = w.y > 0.6 ? vW.xz : (w.x > w.z ? vW.zy : vW.xy);
   float n = texture2D(uNoise, uv * 0.13).r * 0.6 + texture2D(uNoise, uv * 0.61 + 0.37).g * 0.4;
   alb *= 0.87 + 0.26 * n;
+  #ifdef GROUND
+  { // 土和草：近看有細碎的顆粒，遠看有一塊一塊的深淺。幾層各轉一個角度，看不出重複
+    vec2 q = vW.xz; mat2 r1 = mat2(0.80, 0.60, -0.60, 0.80), r2 = mat2(0.36, 0.93, -0.93, 0.36);
+    float g1 = texture2D(uNoise, q * 0.031).g, g2 = texture2D(uNoise, r1 * q * 0.137 + 0.7).r, g3 = texture2D(uNoise, r2 * q * 0.53).g * 0.5 + texture2D(uNoise, r1 * q * 0.91 + 0.3).r * 0.5, g4 = texture2D(uNoise, r2 * q * 2.3).r * 0.5 + texture2D(uNoise, q * 3.1).g * 0.5;
+    float cl = exp(-length(vW - cameraPosition) * 0.06), green = smoothstep(0.0, 0.03, alb.g - alb.r);
+    alb *= (0.60 + 0.80 * g1) * (0.70 + 0.60 * g2) * (0.62 + 0.76 * g3) * mix(1.0, 0.45 + 1.1 * g4, 0.6 * cl); alb = mix(alb, alb * vec3(1.18, 1.07, 0.72), green * smoothstep(0.42, 0.66, g2 * 0.5 + g3 * 0.5) * 0.75);
+    alb *= mix(1.0, 0.40 + 0.95 * texture2D(uNoise, r1 * q * 0.071).r, smoothstep(3.0, 10.0, vW.y));
+  }
+  #endif
+  #ifdef BUILT
+  { mat2 r1 = mat2(0.80, 0.60, -0.60, 0.80), r2 = mat2(0.36, 0.93, -0.93, 0.36); float b1 = texture2D(uNoise, r1 * uv * 0.47 + 0.2).r * 0.6 + texture2D(uNoise, r2 * uv * 1.13).g * 0.4, b2 = texture2D(uNoise, r2 * uv * 2.9).g * 0.5 + texture2D(uNoise, uv * 3.7).r * 0.5, drip = texture2D(uNoise, vec2(uv.x * 0.7, uv.y * 0.09)).g; alb *= (0.66 + 0.64 * b1) * (0.84 + 0.32 * b2) * mix(1.0, 0.80 + 0.36 * drip, step(w.y, 0.6)); }
+  #endif
   float wet = 0.0;
   if (gloss > 0.95 && w.y > 0.6) {
     // 石板：錯縫鋪，每塊明度差一點點
@@ -4672,6 +4727,9 @@ void main(){
     alb *= 1.0 - 0.34 * wet;
   }
   vec3 col = alb * (vLit.rgb * uL0 + vLit.a * uL1);
+  #ifdef WORLD
+  for (int i = 0; i < 8; i++) { vec4 l = uLamps[i]; if (l.w <= 0.0) break; vec3 v = l.xyz - vW; float d2 = dot(v, v); col += alb * vec3(1.0, 0.62, 0.34) * l.w * (0.3 + 0.7 * max(dot(N, v) / sqrt(d2 + 1e-4), 0.0)) / (1.0 + 0.9 * d2); }
+  #endif
   #ifdef DOOR
   float dm = doorMask(vW, 0.02);
   col += alb * uDoorCol * dm * (max(dot(N, uDoorDir), 0.0) + 0.05);
@@ -5005,7 +5063,7 @@ ${n}`,
           "attribute vec2 aR;",
           "attribute vec2 aR; uniform float uTimeV;",
         ),
-        `varying vec2 vUv; varying vec3 vW; varying float vR; uniform sampler2D uTex; uniform vec3 uCol, uL0; uniform float uDark; void main(){ vec4 t = texture2D(uTex, vUv); if (t.a < ${a ? "0.02" : "0.42"}) discard;
+        `varying vec2 vUv; varying vec3 vW; varying float vR; uniform sampler2D uTex; uniform vec3 uCol, uL0; uniform float uDark;\n#ifdef WORLD\nuniform float uCut;\n#endif\nvoid main(){\n#ifdef WORLD\nif (length(vW - cameraPosition) < uCut) discard;\n#endif\nvec4 t = texture2D(uTex, vUv); if (t.a < ${a ? "0.02" : "0.42"}) discard;
       vec3 rd = normalize(vW - cameraPosition); float back = pow(max(dot(rd, uSunDir), 0.0), 3.0);
       vec3 c = uCol * (0.35 + 0.8 * t.r) * (0.5 + 0.6 * vR) * uL0 * 0.42 * uDark + uCol * uSunCol * back * 0.30 * t.r * uDark;
       gl_FragColor = vec4(airOf(c, vW), ${a ? "min(1.0, t.a * 1.3)" : "1.0"}); ${At} }`,
@@ -5971,6 +6029,9 @@ setTimeout(() => {
       setMuted(_) {
         let M = !!_;
         M !== s && ((s = M), g(M ? 0.5 : 1.2));
+      },
+      note(_, M = 0.5, b = 0) {
+        !o || u() || r.state !== "running" || h(() => e.music.play(_, r.currentTime + 0.03, M, b));
       },
       get muted() {
         return s;
@@ -8814,7 +8875,7 @@ void main(){ float d = length(gl_PointCoord - 0.5) * 2.0; if (d > 1.0) discard;
     });
   var Wg = {};
   hs(Wg, { CAMS: () => Gg, createPrecinct: () => G_ });
-  async function G_(r, e, { mood: t = "dawn" } = {}) {
+  async function G_(r, e, { mood: t = "dawn", world: outside = !1 } = {}) {
     let n = Qs("dawn"),
       i = new Un(),
       s = await loadPack("precinct"),
@@ -9072,6 +9133,7 @@ void main(){ float d = length(gl_PointCoord - 0.5) * 2.0; if (d > 1.0) discard;
         U: n,
         S: o,
         cams: Gg,
+        tree: s.leaves,
         lookLimit: [0.61, 0.26],
         setMood(I) {
           ((o.morning = I), R());
@@ -9213,6 +9275,7 @@ void main(){ float d = length(gl_PointCoord - 0.5) * 2.0; if (d > 1.0) discard;
         }));
     }
     R();
+    outside && (d.defines.COURT = 1, i.traverse((m) => { m.material && (m.material.defines = { ...m.material.defines, WORLD: 1 }); }));
     let A = ye();
     return (
       t === "morning" &&
@@ -10945,7 +11008,7 @@ void main(){ float d = length(gl_PointCoord - 0.5) * 2.0; if (d > 1.0) discard;
   }
   var os = new URLSearchParams(location.search),
     jh = __DEBUG__ && os.has("debug"),
-    ra = ["gate", "incense", "hall", "threshold", "islands", "leave"],
+    ra = ["world", "gate", "incense", "hall", "threshold", "islands", "leave"],
     mr = class {
       constructor(e) {
         this.to = e;
@@ -10977,6 +11040,7 @@ void main(){ float d = length(gl_PointCoord - 0.5) * 2.0; if (d > 1.0) discard;
       unlock: async () => !1,
       setScene() {},
       cue() {},
+      note() {},
       setMuted() {},
       muted: !0,
     };
@@ -11043,12 +11107,13 @@ void main(){ float d = length(gl_PointCoord - 0.5) * 2.0; if (d > 1.0) discard;
           })),
             (zo = {
               precinct: (o) => i.createPrecinct(X, We, o),
+              world: async () => createWorld(X, We, { Gt, pr, Uh, si, Ro, dg, Gi, geo: bakedGeo, At, prefetch, roofs: () => { let r = roofBacks(); return yi(r, new Uint8Array(r.count * 4).map((_, i) => (i % 4 === 3 ? 0 : 122))); }, precinct: await i.createPrecinct(X, We, { world: !0 }) }),
               hall: () => s.createHall(X, We),
               space: (o) => a.createSpace(X, We, o),
             }),
-            await bi("precinct", { mood: "dawn" }),
+            await bi("world"),
             X.place(Ee.cams.far),
-            (window.requestIdleCallback || setTimeout)(() => soundReady().then(() => prefetch("hall.yspk")).then(() => prefetch("islands.yspk")).catch(() => {})));
+            (window.requestIdleCallback || setTimeout)(() => Ee.open().catch((n) => console.warn("world", n)).then(() => soundReady()).then(() => prefetch("hall.yspk")).then(() => prefetch("islands.yspk")).catch(() => {})));
         } catch (n) {
           (console.warn(n), (X = null));
         }
@@ -11060,7 +11125,7 @@ void main(){ float d = length(gl_PointCoord - 0.5) * 2.0; if (d > 1.0) discard;
         ]);
       } catch {}
       (clearTimeout(r), document.body.classList.remove("loading"), t2(), vg());
-      let t = jh && ra.includes(os.get("scene")) ? os.get("scene") : "gate";
+      let t = jh && ra.includes(os.get("scene")) ? os.get("scene") : "world";
       (jh && os.has("hold")) || (await np(t));
     } catch (e) {
       (console.error(e), clearTimeout(r), K_());
@@ -11085,6 +11150,7 @@ void main(){ float d = length(gl_PointCoord - 0.5) * 2.0; if (d > 1.0) discard;
       (ai = ""),
       (zo = {
         precinct: () => jo.precinct(X),
+        world: () => jo.precinct(X),
         hall: () => jo.hall(X),
         space: () => jo.space(X),
       }));
@@ -11096,7 +11162,7 @@ void main(){ float d = length(gl_PointCoord - 0.5) * 2.0; if (d > 1.0) discard;
     try {
       (X.r.dispose(), X.r.forceContextLoss());
     } catch {}
-    (r1(), J_(), Zh(ra.includes(r) ? r : "gate"));
+    (r1(), J_(), Zh(ra.includes(r) ? r : "world"));
   }
   function J_() {
     ((Ee = { S: {}, cams: {} }), (ai = ""));
@@ -11182,43 +11248,18 @@ void main(){ float d = length(gl_PointCoord - 0.5) * 2.0; if (d > 1.0) discard;
   var $g = (r, e) =>
       X.isStatic ? Promise.resolve() : Promise.race([wt(X.wait(r)), Q.wait(e)]),
     Jh = {
+      async world() {
+        return worldScene(CX);
+      },
       async gate() {
         let r = We.gate;
         ((ai !== "precinct" || Ee.S.door > 0) &&
           (await Q.veil(!0), await bi("precinct", { mood: "dawn" })),
           Q.scene("gate", r.title, r.alt),
-          X.place(Ee.cams.far),
+          X.place(Ee.cams[X.isStatic ? "far" : "mid"]),
           It("gate", 4),
-          await Q.veil(!1).catch(() => {}));
-        let e = dn.el,
-          t = Q.lines;
-        t.replaceChildren();
-        for (let [i, s] of [
-          ["", r.subtitle],
-          ["small", r.duration],
-        ]) {
-          let a = e("p", i, s);
-          (t.append(a), a.getBoundingClientRect(), a.classList.add("in"));
-        }
-        (X.isStatic &&
-          !c1 &&
-          We.ui.noWebgl.forEach((i) => {
-            let s = e("p", "small in", i.text);
-            t.append(s);
-          }),
-          (Ne("skip").hidden = !0));
-        let n = await Q.ask(
-          [
-            { id: "sound", label: r.enterWithSound },
-            { id: "silent", label: r.enterSilent, plain: !0 },
-            { id: "about", label: We.ui.about, plain: !0 },
-          ],
-          { delay: 0.6, note: r.soundNote },
-        );
-        if (((Ne("skip").hidden = !1), n === "about"))
-          return (await l1(), Jh.gate());
-        (Wn("gate", 5),
-          ip(n === "sound"),
+          await Q.veil(!1).catch(() => {}),
+          Wn("gate", 5),
           await Do(r.lines, [{ id: "walk", label: a1() }], {
             tap: !0,
             delay: 4,
@@ -11228,7 +11269,7 @@ void main(){ float d = length(gl_PointCoord - 0.5) * 2.0; if (d > 1.0) discard;
                 ? [We.ui.motionReduced, We.ui.look]
                 : [We.ui.moveHold, We.ui.look],
           }),
-          await wt(X.walk([Ee.cams.mid, Ee.cams.door], 15, No())),
+          await wt(X.walk([Ee.cams.door], 8, No())),
           await Q.ask([{ id: "knock", label: r.action }], {
             tap: !0,
             delay: 0.5,
@@ -11566,6 +11607,24 @@ void main(){ float d = length(gl_PointCoord - 0.5) * 2.0; if (d > 1.0) discard;
         await o1(r, e);
       },
     };
+  /* 屋頂的背面和山牆：以前走不到廟後面，所以沒有畫 */
+  function roofBacks() {
+    let r = new _t();
+    for (let e of Object.values(sn).flat()) {
+      if (!e || e.zb === undefined) continue;
+      let a = e.cx - e.w, b = e.cx + e.w, n = Math.max(8, Math.round((b - a) / 0.8)), m = Math.round((b - a) / 0.3);
+      r.grid(n, 9, (g, t) => { let x = J(a, b, g); return [x, Mt(e, x, t) + 0.02, $t(e, t, !0)]; }, Z.tile);
+      for (let i = 1; i < m; i++) { let x = J(a, b, i / m); r.tube(5, 8, (t) => [x, Mt(e, x, t) + 0.05, $t(e, t, !0)], () => 0.075, Oe(Z.tile, 1.12)); }
+      if (e.noRidge) continue;
+      for (let s of [-1, 1]) for (let f of [!0, !1]) r.grid(14, 3, (g, t) => { let x = e.cx + s * (e.w - 0.45), q = g < 0.5 ? 1 - g * 2 : g * 2 - 1; return [x, J(e.eaveY - 0.9, Mt(e, x, q) - 0.1, t), g < 0.5 ? $t(e, q) : $t(e, q, !0)]; }, Z.wall, { flip: f });
+    }
+    return r;
+  }
+  /* 廟外的世界要用到的東西 */
+  var CX = {
+    get X() { return X; }, get Q() { return Q; }, get We() { return We; }, get W() { return Ee; }, get kind() { return ai; }, get audio() { return aa; }, get me() { return ht; },
+    el: dn.el, id: Ne, bi, ip, cue: (r, e) => Kt(r, e), sound: (r, e) => Wn(r, e), motes: (r, e, t) => It(r, e, t), guard: (r) => wt(r), about: () => l1(), wasText: () => c1, entered: !1,
+  };
   async function Qg() {
     (It("drift", 7),
       await wt(X.walk([Ee.cams.around, Ee.cams.steps], 12, No())),
@@ -11857,7 +11916,7 @@ void main(){ float d = length(gl_PointCoord - 0.5) * 2.0; if (d > 1.0) discard;
     } finally {
       n.url.startsWith("blob:") && URL.revokeObjectURL(n.url);
     }
-    throw ((ht = tp()), document.body.classList.remove("care"), new mr("gate"));
+    throw ((ht = tp()), document.body.classList.remove("care"), new mr("world"));
   }
   async function ip(r) {
     if (r) {
@@ -11953,7 +12012,8 @@ void main(){ float d = length(gl_PointCoord - 0.5) * 2.0; if (d > 1.0) discard;
           (Ne("ui").style.zIndex = ""),
           (sa = !1),
           (Uo = !1),
-          np("gate"));
+          (CX.entered = !1),
+          np("world"));
       }));
   }
   function t2() {
@@ -11968,6 +12028,7 @@ void main(){ float d = length(gl_PointCoord - 0.5) * 2.0; if (d > 1.0) discard;
       c = 0;
     for (let f of r) {
       (f.addEventListener("pointerdown", (m) => {
+        if (X.control) return;
         if (e === null) {
           ((e = m.pointerId),
             (t = i = m.clientX),
@@ -12028,7 +12089,7 @@ void main(){ float d = length(gl_PointCoord - 0.5) * 2.0; if (d > 1.0) discard;
       Q.advance && Q.advance();
     };
     (addEventListener("keydown", (f) => {
-      if (Ne("panel").open) return;
+      if (Ne("panel").open || X.control) return;
       let g = document.activeElement,
         m = g && /^(INPUT|TEXTAREA)$/.test(g.tagName),
         v = g && /^(BUTTON|A)$/.test(g.tagName);
