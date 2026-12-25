@@ -1,6 +1,6 @@
 {
   "name": "consciousness-temple",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "意識廟：在瀏覽器裡走的廟",
   "scripts": {
     "build": "node build.mjs",
@@ -18,6 +18,7 @@
   "type": "module",
   "devDependencies": {
     "esbuild": "^0.28.2",
-    "playwright": "^1.66.1"
+    "playwright": "^1.66.1",
+    "pg": "^8.0.0"
   }
 }

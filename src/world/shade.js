@@ -17,7 +17,7 @@ export function createShade(stage, scene, { coarse, all, ground }) {
   const pass = (to, mat, clear) => { quad.material = mat; r.setRenderTarget(to); const a = r.autoClear; r.autoClear = false; if (clear) r.clear(); r.render(qs, full); r.autoClear = a; };
   const draw = (to, only) => { const hid = []; scene.traverseVisible((o) => { if ((o.isMesh || o.isPoints || o.isSprite) && (only ? !only(o) : o.material.transparent)) hid.push(o); }); hid.forEach((o) => { o.visible = false; }); r.setRenderTarget(to); r.clear(); r.render(scene, cam); hid.forEach((o) => { o.visible = true; }); };
   const s = { tex: null, ready: false, passes: N, size: S, start() { dirty = 1; }, get busy() { return dirty || i >= 0; }, get out() { return out; },
-    step(n = coarse ? 1 : 3) {
+    step(n = 1) {
       if (i < 0) { if (!dirty) return false; dirty = 0; rtD ??= depth(); rtH ??= depth(); acc ??= mk(); out ??= mk(); i = 0; }
       const old = r.getRenderTarget(), color = r.getClearColor(new Color()), alpha = r.getClearAlpha(); r.setClearColor(0, 0);
       const restore = all();
