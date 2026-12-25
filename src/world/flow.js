@@ -41,6 +41,7 @@ function roam(c, W, ctl) {
   // ---------- 每 0.2 秒看一次：走到哪裡了、附近有什麼可以做 ----------
   function look() {
     if (dead || mode !== 'walk' || busy) return; const d = W.district(ctl.x, ctl.z);
+    document.body.classList.toggle('near-help', !!d && (d.id === 'night' || (d.id === 'grove' && d.state === 'open')));
     if (d !== here && Date.now() > hush) { here = d; if (d) arrive(d); }
     const list = [];
     for (const q of D.districts) if (q.state === 'open' && q.lamp !== undefined && !W.lampLit[q.lamp]) { const a = W.lampAt(q.lamp); if (a && Math.hypot(ctl.x - a[0], ctl.z - a[2]) < 4.5) list.push(['lamp' + q.lamp, t.light, () => lightUp(q)]); else if (near(ctl, q.at, q.r * 0.75)) lightUp(q); }
@@ -128,7 +129,7 @@ function roam(c, W, ctl) {
   }
   function meter() { const el = c.el('p', 'fps'), gl = X.r.getContext(), gi = gl.getExtension('WEBGL_debug_renderer_info'), card = gi ? String(gl.getParameter(gi.UNMASKED_RENDERER_WEBGL)).replace(/^ANGLE \([^,]*, ?/, '').slice(0, 48) : ''; let sky = 0; document.body.append(el); const px = new Uint8Array(4), timed = () => { if (!W.shade.ready || W.shade.busy) return setTimeout(timed, 1000); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); const t0 = performance.now(); W.shadeNow(); const p2 = new Uint16Array(4); X.r.readRenderTargetPixels(W.shade.out, 0, 0, 1, 1, p2); sky = performance.now() - t0; }; setTimeout(timed, 6000); let a = [], last = 0, at = 0; const f = (now) => { if (dead) return el.remove(); if (last) a.push(now - last); last = now; if (now - at > 1000 && a.length > 5) { at = now; const s = [...a].sort((p, q) => p - q), i = X.r.info.render; el.textContent = `每秒 ${(1000 / (a.reduce((p, q) => p + q, 0) / a.length)).toFixed(0)} 格｜最慢的 5% ${s[Math.floor(s.length * 0.95)].toFixed(0)} 毫秒｜解析度 ${X.r.getPixelRatio().toFixed(2)}｜${(i.triangles / 1000).toFixed(0)}k 面 ${i.calls} 次｜${card}｜天光 ${sky ? sky.toFixed(0) + ' 毫秒（' + W.shade.passes + ' 個方向，' + W.shade.size + ' 格見方）' : '算中'}`; a = []; } requestAnimationFrame(f); }; requestAnimationFrame(f); }
   return {
-    map, end() { dead = true; clearInterval(timer); clearTimeout(quick); if (sitting) sitting.on = false; Q.quiet(false); W.nightTo = 0; W.glowAt([]); W.ghost(null); ctl.onTap = ctl.onHover = ctl.onStep = null; const tr = c.id('tray'); tr.hidden = true; tr.replaceChildren(); },
+    map, end() { dead = true; document.body.classList.remove('near-help'); clearInterval(timer); clearTimeout(quick); if (sitting) sitting.on = false; Q.quiet(false); W.nightTo = 0; W.glowAt([]); W.ghost(null); ctl.onTap = ctl.onHover = ctl.onStep = null; const tr = c.id('tray'); tr.hidden = true; tr.replaceChildren(); },
     run(back) {
       memo.lamps.forEach((i) => W.lightLamp(i, true)); if (memo.mine && mine.core.load(memo.mine) >= 0) { mine.core.nav(); mine.redraw(); } if (R) R.list.forEach((q, i) => (q.on = !!(memo.ring >> i & 1))); W.setStones(D.stones | 0, memo.stones);
       const code = visit || memo.guest, got = code ? guest.core.load(code) : -1; if (got > 0) { guest.core.nav(); guest.redraw(); }

@@ -35,7 +35,9 @@ body.veiled #veil { opacity: 1; }
 #sound .on { display: none; } #sound[data-on="true"] .on { display: inline; } #sound[data-on="true"] .off { display: none; }
 #skip[hidden], #exit[hidden], #about[hidden] { display: none; }
 /* 靜坐：只留離開和求助，淡，但看得見 */
-body.quiet #about, body.quiet #sound, body.quiet #skip { opacity: 0; } body.quiet #bar:focus-within button { opacity: 1; } #bar button { transition: opacity 1.2s; } body.quiet #exit, body.quiet #help { opacity: .82; }
+body.quiet #about, body.quiet #sound, body.quiet #skip { opacity: 0; } body.quiet #bar:focus-within button { opacity: 1; } #bar button { transition: opacity 1.2s; } body.quiet #exit, body.quiet #help { opacity: .62; }
+/* 山門和廟外：求助收在「這是什麼地方」裡。守夜亭、思念林和廟裡面，右上角才有 */
+body:is([data-scene="gate"], [data-scene="world"]):not(.care):not(.near-help) #help { display: none; } body.near-help[data-scene="world"] #about { display: none; }
 /* 剛才寫了很重的話：接下來整趟，求助都比平常明顯 */
 body.care #bar #help { opacity: 1; background: rgba(246, 243, 236, .94); color: #1d1914; text-shadow: none; font-size: 15px; padding: 0 14px; border-radius: 2px; margin: 0 4px; }
 
@@ -125,7 +127,10 @@ body.text #alt { position: static; width: auto; height: auto; clip-path: none; w
 #nojs { position: fixed; inset: auto 16px 20%; text-align: center; }
 
 /* 載入中、載入失敗時也看得到電話 */
-#aid { position: fixed; left: 0; right: 0; bottom: max(20px, env(safe-area-inset-bottom)); margin: 0; padding: 0 16px; text-align: center; font-size: 16px; color: var(--soft); display: none; } body.loading #aid { display: block; } #aid a { color: var(--white); display: inline-block; min-height: 44px; line-height: 44px; padding: 0 4px; }
+#aid { position: fixed; left: 0; right: 0; bottom: max(20px, env(safe-area-inset-bottom)); margin: 0; padding: 0 16px; text-align: center; font-size: 16px; color: var(--soft); display: none; } body.loading #aid { display: block; visibility: hidden; animation: aid 1ms 9s forwards; } body.loading.late #aid { visibility: visible; animation: none; }
+/* 電話不在一進門就跳出來：等太久或載不進來才出現。用動畫計時，程式沒載到也會出現 */
+@keyframes aid { to { visibility: visible; } }
+ #aid a { color: var(--white); display: inline-block; min-height: 44px; line-height: 44px; padding: 0 4px; }
 
 /* ---------- 廟外 ---------- */
 #map[hidden], #tray[hidden] { display: none; }

@@ -10502,6 +10502,8 @@ void main(){ float d = length(gl_PointCoord - 0.5) * 2.0; if (d > 1.0) discard;
               o.addEventListener("click", () => s("text")),
               i.append(o));
           }
+          let c = this.button({ label: this.copy.ui.help, plain: !0 });   // 山門和廟外的上方不放求助，收在這裡
+          ((c.dataset.id = "help"), c.addEventListener("click", () => s("help")), i.append(c));
           let a = this.button({ label: t.close });
           return (a.addEventListener("click", () => s("ok")), i.append(a), a);
         });
@@ -10894,6 +10896,7 @@ void main(){ float d = length(gl_PointCoord - 0.5) * 2.0; if (d > 1.0) discard;
       Ne("wait").textContent = We
         ? We.ui.loadingSlow
         : "網路有點慢，廟還在路上。";
+      document.body.classList.add("late");
     }, 9e3);
     try {
       ((We = await Mp()),
@@ -10953,7 +10956,7 @@ void main(){ float d = length(gl_PointCoord - 0.5) * 2.0; if (d > 1.0) discard;
     }
   }
   function K_() {
-    document.body.classList.add("loading");
+    document.body.classList.add("loading", "late");
     let r = Ne("wait"),
       e = We && We.ui;
     ((r.style.pointerEvents = "auto"),
@@ -11782,7 +11785,9 @@ void main(){ float d = length(gl_PointCoord - 0.5) * 2.0; if (d > 1.0) discard;
       }));
   }
   async function l1() {
-    (await Q.about(!X.isStatic)) === "text" && ((c1 = !0), s1());
+    let r = await Q.about(!X.isStatic);
+    if (r === "help") return Q.help();
+    r === "text" && ((c1 = !0), s1());
   }
   var c1 = !1,
     ep = !1;
