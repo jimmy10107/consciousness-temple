@@ -1,0 +1,14 @@
+// 安全流程測試：node tools/safety.e2e.mjs <埠>（要用 --debug 版）
+import { chromium } from 'playwright';
+const port=process.argv[2];const b=await chromium.launch({executablePath:process.env.CHROME||undefined});
+const open=async()=>{const p=await b.newPage({viewport:{width:390,height:844}});await p.addInitScript(()=>{window.__v=[];document.addEventListener('securitypolicyviolation',e=>window.__v.push(e.violatedDirective+' '+e.blockedURI))});await p.goto(`http://localhost:${port}/?debug&nogl&speed=30`);await p.waitForFunction(()=>window.__temple&&!document.body.classList.contains('loading'),null,{timeout:60000});return p};
+const own=async(p,text)=>{await p.evaluate(()=>window.__temple.go('incense'));await p.locator('#acts button',{hasText:'心'}).first().click({timeout:20000});await p.getByRole('button',{name:'劃火柴'}).click({timeout:20000});await p.getByRole('button',{name:'都不像'}).click({timeout:20000});await p.locator('#own-text').waitFor({timeout:20000});await p.locator('#own-text').pressSequentially(text,{delay:5});const v=await p.locator('#own-text').inputValue();await p.locator('.field button').first().click();await p.waitForTimeout(700);return v};
+const dlg=p=>p.evaluate(()=>{const d=document.querySelector('#panel');return d.open&&/先停在這裡/.test(d.innerText)});
+const out={};
+{const p=await open();const v=await own(p,'今天真的好累我不想活了');out['字眼在第 9 字之後，會停下']=await dlg(p);out['（欄位留下的字）']=v;
+ if(await dlg(p)){for(let i=0;i<3;i++){await p.keyboard.press('Escape');await p.waitForTimeout(250)}out['連按三次 Esc 還在']=await dlg(p);
+ await p.locator('[data-id=leave]').click();await p.waitForTimeout(1500);out['離開後畫面有 1925 按鈕']=await p.evaluate(()=>{const a=[...document.querySelectorAll('#talk a[href="tel:1925"]')];return a.length>0&&a[0].getBoundingClientRect().height>40});;}await p.close()}
+{const p=await open();const v=await own(p,'不想活');const d=await dlg(p);if(d){await p.keyboard.press('Escape');await p.waitForTimeout(400)}out['短句按 Esc 之後視窗還在']=d&&await dlg(p);if(await dlg(p)){await p.locator('[data-id=stay]').click();await p.waitForTimeout(600);out['按「我現在安全」可以繼續']=!(await dlg(p))}await p.close()}
+{const p=await open();const v=await own(p,'陽台那盆花今天開了兩朵');out['一般長句：提醒太長，不吞字']=await p.evaluate(()=>{const u=document.querySelector('#own-text');return !!u&&u.value.length===11&&document.querySelector('.field .note').innerText});out['CSP 違規']=(await p.evaluate(()=>window.__v)).length;await p.close()}
+{const c=await b.newContext({viewport:{width:390,height:844}});const p=await c.newPage();await p.route(/app\..*js|\/$/,async r=>{if(/app\./.test(r.request().url()))return r.abort();return r.continue()});await p.goto(`http://localhost:${port}/`);await p.waitForTimeout(800);out['程式載不到時看得到電話']=await p.evaluate(()=>{const a=document.querySelector('#aid a');return !!a&&a.getBoundingClientRect().height>=44&&getComputedStyle(a).visibility==='visible'});await p.close()}
+console.log(port,JSON.stringify(out,null,1));await b.close();

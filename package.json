@@ -1,0 +1,20 @@
+{
+  "name": "consciousness-temple",
+  "version": "1.0.0",
+  "description": "意識廟：在瀏覽器裡走的廟",
+  "scripts": {
+    "build": "node build.mjs",
+    "build:debug": "node build.mjs --debug",
+    "serve": "node tools/serve.mjs dist 8102",
+    "test": "node core/test.mjs"
+  },
+  "dependencies": {
+    "three": "0.170.0"
+  },
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "playwright": "^1.66.1"
+  }
+}

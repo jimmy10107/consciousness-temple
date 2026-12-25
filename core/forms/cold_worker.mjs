@@ -1,0 +1,3 @@
+// Worker 內冷跑：收 { wasm, names, G } → 回傳各段時間。模擬「進站後在背景 Worker 算」
+import { initForms } from './forms.mjs';
+onmessage = async (ev) => { const { url, names, geo, opt } = ev.data, t0 = performance.now(); const buf = await (await fetch(url)).arrayBuffer(); const t1 = performance.now(); const m = await WebAssembly.compile(buf); const t2 = performance.now(); const F = await initForms(m); const t3 = performance.now(); const out = {}, tr = []; for (const n of names) { const t = performance.now(); const a = F.build(n, 72000, null, geo[n], opt?.[n]); out[n] = performance.now() - t; tr.push(a.buffer); } const t4 = performance.now(); postMessage({ fetch: t1 - t0, compile: t2 - t1, init: t3 - t2, forms: t4 - t3, out, mem: F.memoryBytes, bufs: tr }, tr); };

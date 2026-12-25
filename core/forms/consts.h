@@ -1,0 +1,32 @@
+// 由 gen_consts.mjs 產生，勿手改
+#pragma once
+constexpr double OE_BASE = 0.90000000000000002;
+constexpr double OE_DOORHALF = 1.3500000000000001;
+constexpr double OE_DOORH = 3.3500000000000001;
+constexpr double CT_Y = 0.34999999999999998;
+constexpr double QT_Y = 0.34999999999999998;
+constexpr double AT_BACK = -42.600000000000001;
+constexpr double AT_SILL = -30.399999999999999;
+constexpr double IO = 1.3500000000000001;
+constexpr double SEAT0 = 0.0000000000000000;
+constexpr double SEAT1 = 2.6299999999999999;
+constexpr double SEAT2 = -40.350000000000001;
+constexpr double GX = 0.0000000000000000;
+constexpr double GY = 2.5200000000000000;
+constexpr double GZ = -13.500000000000000;
+constexpr double BHX = 4.0320000000000000;
+constexpr double BHY = 9.7648655416666639;
+constexpr double BHZ = -38.334000000000003;
+constexpr double BBX = 0.85749292571254421;
+constexpr double BBY = -0.51449575542752646;
+constexpr double BBZ = 0.0000000000000000;
+constexpr double BWX = -0.12817964067657414;
+constexpr double BWY = -0.21363273446095693;
+constexpr double BWZ = 0.96846839622300473;
+constexpr double BOX = 0.49827287912243978;
+constexpr double BOY = 0.83045479853739967;
+constexpr double BOZ = 0.24913643956121989;
+constexpr double BM = 9.6396437304937415;
+constexpr double STX = 0.0000000000000000;
+constexpr double STZ = -1.3000000000000000;
+constexpr u32 RINGT[5] = {457373290u, 1087823141u, 1805811302u, 2587294037u, 3419662955u};

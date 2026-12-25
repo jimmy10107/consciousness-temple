@@ -1,0 +1,13 @@
+// 完整走一趟（立體模式、不畫圖、加速）：四座島都去，兩處寫字。node tools/walk.e2e.mjs <埠>
+import { chromium } from 'playwright';
+const port=process.argv[2];const b=await chromium.launch({executablePath:process.env.CHROME||undefined,args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
+const p=await b.newPage({viewport:{width:960,height:540}});const errs=[],reqs=[];p.on('console',m=>{if(['error','warning'].includes(m.type())&&!/GPU stall|GL Driver|favicon|404/.test(m.text()))errs.push(m.text().slice(0,160))});p.on('pageerror',e=>errs.push('PAGE '+e.message));p.on('request',r=>reqs.push(r.url()));
+await p.goto(`http://localhost:${port}/?debug&norender&speed=12`);const T=90000;const form=()=>p.evaluate(()=>window.__temple.motes.B.name+(window.__temple.motes.B.attr.array.some(v=>v)?'':'(空)'));const log=[];
+const click=async n=>{const l=p.locator('#acts button, #pins button, .sheet button',{hasText:n}).first();await l.waitFor({timeout:T});await l.click({timeout:T});await p.waitForTimeout(150);log.push(n+' → '+await form())};
+await click('關掉聲音');await click('往前走');await click('敲門環');await click('走進前埕');await click('意');await click('劃火柴');await click('都不像');await p.locator('#own-text').fill('陽台那盆花');await p.locator('.field button').first().click();await p.waitForTimeout(400);log.push('寫心念 → '+await form());
+await click('往主殿');await click('跨過門檻');await click('寫我自己的話');await p.locator('#own-text').fill('明天的事明天再說');await p.locator('.field button').first().click();await p.waitForTimeout(300);await click('往殿後');await p.waitForTimeout(600);log.push('拆廟 → '+await form());await click('繼續往前');
+for(const [isle] of [['療癒'],['記憶'],['未來'],['集體']]){await click(isle);
+ for(let i=0;i<40;i++){const s=await p.evaluate(()=>({ta:!!document.querySelector('#own-text'),b:[...document.querySelectorAll('#acts button')].map(x=>x.innerText)}));if(s.b.some(t=>/回到四座/.test(t)))break;if(s.ta){await p.locator('#own-text').fill('一件小事');await p.locator('.field button').first().click();await p.waitForTimeout(400);log.push(isle+' 寫字 → '+await form())}else if(s.b.length){await p.locator('#acts button').first().click().catch(()=>{})}await p.waitForTimeout(900)}
+ log.push(isle+' → '+await form());await click('回到四座')}
+const lv=p.locator('#pins button, #acts button',{hasText:/離開|走回|清晨/}).first();await lv.waitFor({timeout:T});await lv.click();await click('不坐了');await p.locator('.sheet img').waitFor({timeout:T});log.push('紙 → '+await form());
+console.log(log.join('\n'));console.log('錯誤',errs,'請求數',reqs.filter(u=>!/^(data|blob)/.test(u)).length,'外部',reqs.filter(u=>!u.startsWith('http://localhost')&&!/^(data|blob)/.test(u)).length,'heapMB',await p.evaluate(()=>Math.round(performance.memory.usedJSHeapSize/1e6)));await b.close();

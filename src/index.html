@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<title>意識廟</title>
+<meta name="description" content="意識廟是一座在瀏覽器裡走的廟。清晨，沒有人，從山門、香爐走到主殿，再到四座安靜的小島，走完大約十分鐘。不收費，不算命，寫的字不會送出去。">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#16140f">
+<link rel="canonical" href="https://mindtemple.dazepool.com/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://mindtemple.dazepool.com/">
+<meta property="og:title" content="意識廟">
+<meta property="og:description" content="清晨，一座沒有人的廟。走完大約十分鐘，隨時可以離開。">
+<meta property="og:image" content="https://mindtemple.dazepool.com{{og}}">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta property="og:locale" content="zh_TW">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="{{css}}">
+<link rel="modulepreload" href="{{app}}">
+<link rel="preload" href="{{font}}" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="{{wasm}}" as="fetch" crossorigin>
+<link rel="preload" href="{{forms}}" as="fetch" crossorigin>
+<link rel="preload" href="{{precinct}}" as="fetch" crossorigin>
+<script type="module" src="{{app}}"></script>
+</head>
+<body data-scene="gate" class="loading">
+<canvas id="stage" aria-hidden="true"></canvas>
+<canvas id="plain" aria-hidden="true" hidden></canvas>
+<div id="scrim" aria-hidden="true"></div>
+<div id="veil" aria-hidden="true"></div>
+
+<header id="bar">
+  <div class="side"><button type="button" id="skip"></button><button type="button" id="exit"></button></div>
+  <div class="side"><button type="button" id="about"></button><button type="button" id="help"></button><button type="button" id="sound" data-on="false"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 9.5v5h3.4L12 18.6V5.4L7.4 9.5z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path class="on" d="M15 9.2c1.5 1.6 1.5 4 0 5.600M17.600 6.800c2.900 2.900 2.900 7.500 0 10.400" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><path class="off" d="M15.500 9.500l5 5m0-5l-5 5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></button></div>
+</header>
+
+<main id="ui">
+  <h1 id="heading" class="sr"></h1>
+  <p id="alt" class="sr"></p>
+  <div id="pins"></div>
+  <section id="talk" translate="no">
+    <div id="lines" aria-live="polite"></div>
+    <div id="acts"></div>
+  </section>
+</main>
+<p id="wait" role="status">天快亮了，等一下。</p>
+<p id="aid">需要有人說話，可以打 <a href="tel:1925">1925</a>，每天 24 小時。</p>
+
+<dialog id="panel" aria-labelledby="panel-title"><div id="panel-body" tabindex="-1"></div><div id="panel-foot"></div></dialog>
+<noscript><p id="nojs">這一頁要開著 JavaScript 才走得進去。需要有人說話，可以打 1925，每天 24 小時。</p></noscript>
+</body>
+</html>
