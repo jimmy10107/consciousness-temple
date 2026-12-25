@@ -11113,7 +11113,7 @@ void main(){ float d = length(gl_PointCoord - 0.5) * 2.0; if (d > 1.0) discard;
             }),
             await bi("world"),
             X.place(Ee.cams.far),
-            (window.requestIdleCallback || setTimeout)(() => Ee.open().catch((n) => console.warn("world", n)).then(() => soundReady()).then(() => prefetch("hall.yspk")).then(() => prefetch("islands.yspk")).catch(() => {})));
+            ((f) => (window.requestIdleCallback ? requestIdleCallback(f, { timeout: 1500 }) : setTimeout(f, 200)))(() => Ee.open().catch((n) => console.warn("world", n)).then(() => soundReady()).then(() => prefetch("hall.yspk")).then(() => prefetch("islands.yspk")).catch(() => {})));
         } catch (n) {
           (console.warn(n), (X = null));
         }
