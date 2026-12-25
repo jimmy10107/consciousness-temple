@@ -69,6 +69,10 @@
         {
           "key": "x-vercel-enable-rewrite-caching",
           "value": "1"
+        },
+        {
+          "key": "CDN-Cache-Control",
+          "value": "max-age=20"
         }
       ]
     }
