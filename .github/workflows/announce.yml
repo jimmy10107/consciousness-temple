@@ -1,0 +1,50 @@
+# 每天清晨把新上線的東西發到 Discord。沒有新東西就不發。
+# webhook 網址放在 GitHub 的 Settings > Secrets and variables > Actions，名稱 DISCORD_WEBHOOK_URL。
+name: Discord 公告
+
+on:
+  schedule:
+    - cron: '7 5 * * *'
+      timezone: 'Asia/Taipei'
+  workflow_dispatch:      # 手動按一次＝發一則測試訊息
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: announce
+  cancel-in-progress: false
+
+jobs:
+  announce:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: 發測試訊息
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        run: node tools/announce.mjs --test
+
+      # 跟「上一次成功的清晨」比，多出來的才公告。某天沒跑成，隔天會補上
+      - name: 找出上次公告到哪裡
+        if: github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          sha=$(gh run list --workflow announce.yml --event schedule --status success --branch main --limit 1 --json headSha --jq '.[0].headSha // ""')
+          if [ -z "$sha" ]; then echo '[]' > "$RUNNER_TEMP/old.json"
+          else git show "$sha:community/updates.json" > "$RUNNER_TEMP/old.json"; fi
+
+      - name: 發今天的公告
+        if: github.event_name == 'schedule'
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        run: node tools/announce.mjs --since "$RUNNER_TEMP/old.json"
