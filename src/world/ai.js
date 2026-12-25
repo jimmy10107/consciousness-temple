@@ -14,3 +14,6 @@ export function read(text) {
 export function lay(plot, list) {                         // 由低到高放，放不下的跳過
   let bad = 0; plot.clear(); for (const [t, x, z, y, r] of [...list].sort((a, b) => a[3] - b[3])) if (plot.put(t, x, z, y, r, 1) < 0) bad++; return bad;
 }
+// 從 AI 回的那段裡挑出 JSON
+export const cut = (text) => { if (typeof text !== 'string' || text.length > 200000) return null; const a = text.indexOf('{'), b = text.lastIndexOf('}'); if (a < 0 || b <= a) return null; try { return JSON.parse(text.slice(a, b + 1)); } catch { return null; } };
+export const boardBrief = (want) => `請幫我設計一塊公用的留言板。別人會在上面填空，填好的句子大家都看得到。\n\n我想要：${want || '（在這裡寫你想要什麼板子）'}\n\n只回一段 JSON，不要別的字。格式：\n{"title":"板子的名字","say":"用 {0}、{1} 當空格的一句話","fields":[{"label":"第一格要填什麼","max":12},{"label":"第二格","pick":["選項一","選項二"]}],"act":"me"}\n\n規則：\n1. title 最多 8 個字。say 除了空格以外最多 30 個字。\n2. fields 1 到 3 格，順序對應 {0}、{1}、{2}，每格都要用到一次。label 最多 12 個字。\n3. max 是這格最多幾個字，1 到 24。要讓人用選的，就寫 pick，2 到 8 個選項，每個最多 8 個字。\n4. act 只能是這三個：me（別人可以按「我也是」）、swap（別人可以按「想跟他換」）、none（只看）。\n5. 不能要人留姓名、電話、帳號、地址，也不能問病情。\n6. 不要加別的欄位，不要寫程式。\n\n例子：\n{"title":"借書架","say":"我有{0}，可以借{1}","fields":[{"label":"書名","max":16},{"label":"多久","pick":["一週","一個月"]}],"act":"me"}`;

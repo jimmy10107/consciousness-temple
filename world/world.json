@@ -298,6 +298,50 @@
    -84,
    2,
    0
+  ],
+  [
+   "path",
+   2.5,
+   45,
+   22,
+   46.5,
+   2.2,
+   0
+  ],
+  [
+   "path",
+   -31,
+   14,
+   -32,
+   1,
+   2.2,
+   0
+  ],
+  [
+   "path",
+   -32,
+   1,
+   -57,
+   1,
+   2.2,
+   0
+  ],
+  [
+   "pond",
+   50,
+   84,
+   26,
+   1.3,
+   -0.35
+  ],
+  [
+   "disc",
+   50,
+   84,
+   17.4,
+   0.25,
+   2.2,
+   0
   ]
  ],
  "yards": [
@@ -316,6 +360,11 @@
   {
    "id": "w2",
    "at": [-88, -26]
+  },
+  {
+   "id": "isle",
+   "at": [38, 72],
+   "level": 0.25
   }
  ],
  "groves": [
@@ -544,7 +593,9 @@
    "at": [-58, 2],
    "r": 33,
    "state": "open",
-   "lamp": 0
+   "lamp": 0,
+   "build": "square",
+   "plot": [-73, -11]
   },
   {
    "id": "night",
@@ -568,19 +619,46 @@
    "id": "workshop",
    "at": [-46, -64],
    "r": 20,
-   "state": "mist"
+   "state": "open",
+   "build": "workshop",
+   "plot": [-58, -74],
+   "level": 0.4
   },
   {
    "id": "council",
    "at": [0, -90],
    "r": 20,
-   "state": "mist"
+   "state": "mist",
+   "build": "council",
+   "plot": [-12, -100],
+   "level": 1.6
   },
   {
    "id": "grove",
    "at": [0, 96],
    "r": 21,
-   "state": "road"
+   "state": "road",
+   "build": "grove",
+   "plot": [-12, 82],
+   "level": 0.6
+  },
+  {
+   "id": "isle",
+   "at": [50, 84],
+   "r": 22,
+   "state": "open",
+   "build": "landing",
+   "plot": [38, 54],
+   "level": -0.2
+  },
+  {
+   "id": "ferry",
+   "at": [24, 49],
+   "r": 7,
+   "state": "open",
+   "build": "ferry",
+   "plot": [12, 36],
+   "level": -0.25
   }
  ],
  "plots": [
@@ -597,6 +675,49 @@
   "night": "AfpPfSvqOCCk1oEOR27s29TsJso9zBIz6hPgjywPwUVRpr1dF22nWryIa3Cjqf8QA27f0PkOE2qRvfrE",
   "bridge": "AfuUf9oy_1X_v7b6-deurL8SNwE9D36j1aBFyM-mjR9yX9_JssU8JI0xtNUqlw",
   "demo_house": "Aevtfvw3_t_-_8joc1ocsWtZLXqNXesc11peMGUanqBdYoKFTcT5cQ7Ilj1s_EWiF9PmYJZhpAmI1W_2b9CSqu3YDNjk4qtMMwC2hWkffD1JYM-6IR2l-og1Ml3XZ-vKmHR1gg7VsqtEnSIFfBYWYKsWEzvCZSCSJe2g7-BFXkiUSSEeHql1fp_8tITvuk6GMJEjRus",
-  "demo_garden": "AfXPpN9cA1TOP_IU6eZHF2Nh-dICCLXCTbQsGuknv2921buxA1yVAOjcKbtEtO0LSDCQ9rCD34eOsmXDYf8nbTxcOargQGyNqTtxrdHn6SkC_qq_K-J_2XQeKS4ZdrbA_iP816IDJbxZSzWYmMkH"
- }
+  "demo_garden": "AfXPpN9cA1TOP_IU6eZHF2Nh-dICCLXCTbQsGuknv2921buxA1yVAOjcKbtEtO0LSDCQ9rCD34eOsmXDYf8nbTxcOargQGyNqTtxrdHn6SkC_qq_K-J_2XQeKS4ZdrbA_iP816IDJbxZSzWYmMkH",
+  "square": "Afifnv_v_I460B_PoA55cK156j0wmGVqvEOTjpDHTpaHnFpjTIVRXavI1yv64HcjiKpv8YkZarHMNgkBiOb_SI9schZH",
+  "workshop": "AeewhzbTf6YZtL0Cy7SzkAfVGi0-GoiGh7z5aEllCZa95ex8NDa-_TK02gPrDedHFx-Wd9gJoJXArov23CQvAT40IkhNDT5HTI6HfwwRbsQhroBgGwYSr6-wl7nqB0-aAxT212SxlWmP-PJH76hKen7fS_ySXDumP-MpJbEC8qG6QlGleLovZGc6TVxzOmQCog0Tf9h4Uc1Lz12cB8G_U1JiUlMj",
+  "council": "AfjPme_DLLQmm-TlVi7vrXPu3c_w84Azwf3Hl34-Y5-mFuTFAPS3VLifZMtKGK4QlTugKDDTtJRUb7ya4ws9J4yI9xnZbaGsgkkjI1-MyQ",
+  "grove": "Afpfnf-o_uTyqv5ZPvMAsjjui5mRlESytfcRSj6ff-8Vn44bRf_Pgdx882VoIe37QHlo5nG9I1kHEGw95IFIWDhOvWe3KCc",
+  "ferry": "AfxOdt4347VD-oSvknvEveircQRab9zRCczvG7mZwnXWFTw1FYMEKyA",
+  "landing": "Af0KfL47x2dvtsydCwplhEF9npETqaooQUHQQOvcrHQOcEk"
+ },
+ "spots": [
+  {
+   "id": "wish",
+   "at": [-61, 1],
+   "r": 5
+  },
+  {
+   "id": "swap",
+   "at": [-61, -8],
+   "r": 4.2
+  },
+  {
+   "id": "ferry",
+   "at": [24, 49],
+   "r": 6
+  },
+  {
+   "id": "back",
+   "at": [50, 68],
+   "r": 6
+  },
+  {
+   "id": "work",
+   "at": [-46, -61],
+   "r": 8
+  },
+  {
+   "id": "plan",
+   "at": [0, -88],
+   "r": 9
+  },
+  {
+   "id": "light",
+   "at": [0, 93],
+   "r": 9
+  }
+ ]
 }

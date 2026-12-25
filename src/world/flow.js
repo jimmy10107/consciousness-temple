@@ -1,6 +1,6 @@
 // 廟外怎麼走：進場、走到哪裡能做什麼、蓋東西、分享、地圖。畫面上只在需要的時候出現字和按鈕。
-import { T, PARTS } from './core.js'; import * as store from './store.js'; import * as ai from './ai.js'; import { openMap } from './map.js';
-const REPO = 'https://github.com/jimmy10107/consciousness-temple', near = (c, a, r) => Math.hypot(c.x - a[0], c.z - a[1]) < r, fill = (s, v) => s.replace(/\{(\w+)\}/g, (m, k) => (k in v ? v[k] : m));
+import { T, PARTS } from './core.js'; import * as store from './store.js'; import * as ai from './ai.js'; import { openMap } from './map.js'; import { createTown } from './town.js';
+const near = (c, a, r) => Math.hypot(c.x - a[0], c.z - a[1]) < r, fill = (s, v) => s.replace(/\{(\w+)\}/g, (m, k) => (k in v ? v[k] : m));
 let memo = null, visit = null, backAt = null;           // visit：網址帶進來的那塊地
 const readLink = () => { const m = /^#p=([\w-]{4,11000})$/.exec(location.hash); if (!m) return null; history.replaceState(null, '', location.pathname + location.search); return m[1]; };
 export const linkOf = (code) => `${location.origin}/#p=${code}`;
@@ -32,6 +32,7 @@ export async function worldScene(c) {
 
 function roam(c, W, ctl) {
   const { X, Q, We } = c, t = We.world, D = W.data, core = W.core, mine = W.yards.mine, guest = W.yards.guest; let done, timer = 0, here = null, acts = '', mode = 'walk', busy = false, sayId = 0, sitting = null, dead = false, first = true, hush = 0;
+  let town = null;
   const keep = () => store.save(memo), stoneToday = () => memo.stones.includes(store.today()), text = (list, o) => { const id = ++sayId; return Q.say(list, { delay: 0.3, ...o }).catch(() => {}).then(() => id === sayId); }, say = (s, hold = 4) => text((Array.isArray(s) ? s : [s]).map((x) => ({ text: x, hold })));
   const buttons = (list) => { const key = list.map((b) => b[0] + b[1]).join('|'); if (key === acts) return; acts = key; const f = document.activeElement, had = Q.acts.contains(f); Q.acts.replaceChildren(...list.map(([id, label, fn, plain]) => { const b = Q.button({ label, plain }); b.dataset.id = id; b.addEventListener('click', () => { if (!dead) fn(); }); return b; })); if (had && Q.acts.firstChild) Q.acts.firstChild.focus({ preventScroll: true }); };
   const plotAt = () => Object.values(W.yards).find((p) => ctl.x > p.ox - 1.5 && ctl.x < p.ox + 25.5 && ctl.z > p.oz - 1.5 && ctl.z < p.oz + 28);
@@ -44,17 +45,18 @@ function roam(c, W, ctl) {
     const list = [];
     for (const q of D.districts) if (q.state === 'open' && q.lamp !== undefined && !W.lampLit[q.lamp]) { const a = W.lampAt(q.lamp); if (a && Math.hypot(ctl.x - a[0], ctl.z - a[2]) < 4.5) list.push(['lamp' + q.lamp, t.light, () => lightUp(q)]); else if (near(ctl, q.at, q.r * 0.75)) lightUp(q); }
     if (Math.abs(ctl.x) < 7 && ctl.z > 5 && ctl.z < 16) list.push(['temple', t.enterTemple, gate]);
-    const p = plotAt(); if (p === mine) list.push(['build', mine.core.count ? t.buildMore : t.build, () => build()], ...(mine.core.count ? [['share', t.share, share, true]] : []), ['ai', t.ai, askAi, true]);
+    const p = plotAt(); if (p === mine) list.push(['build', mine.core.count ? t.buildMore : t.build, () => build()], ...(mine.core.count ? [['share', t.share, share, true]] : []), ['ai', t.ai, () => askAi(), true]);
     if (p === guest && guest.core.count) list.push(memo.guest ? ['bye', t.guestBye, () => { memo.guest = ''; visit = null; guest.core.clear(); guest.core.nav(); guest.redraw(); keep(); say(t.guestGone); }, true] : ['keep', t.guestKeep, () => { memo.guest = guest.core.save(); keep(); say(t.guestKept); }]);
-    if (near(ctl, [0, 60.5], 6) && memo.stones.length < 100) list.push(stoneToday() ? null : ['stone', t.stone, stone]);
+    if (near(ctl, [0, 60.5], 6) && !c.me.care && !(town.world && town.world.roads.grove.open)) list.push(stoneToday() ? null : ['stone', t.stone, stone]); if (near(ctl, [0, 60.5], 6) && town.on) list.push(['news', We.town.goNews, town.news, true]);
+    for (const s of D.spots) if (near(ctl, s.at, s.r)) { const q = D.districts.find((x) => ({ plan: 'council', light: 'grove', work: 'workshop' })[s.id] === x.id); if (!q || q.state === 'open') list.push(...town.at(s.id)); }
     const n = D.districts.find((q) => q.id === 'night'); if (n && near(ctl, [44.5, 7.5], 11)) list.push(['sit', t.sit, sit]);
     if (d && d.state !== 'open' && near(ctl, d.at, d.r)) list.push(['why', t.why, () => why(d)]);
     buttons(list.filter(Boolean));
   }
   function arrive(d) { const m = t.districts[d.id]; if (!m) return; if (d.state !== 'open') { say([m.name, m.closed], 4); return; } if (W.closed(d)) return; const first = !memo.seen.includes(d.id); if (first) { memo.seen.push(d.id); keep(); } if (d.id === 'temple' && !first) return; text([{ text: m.name, hold: first ? 2 : 1.6, big: true, keep: first }, ...(first ? [{ text: m.hint, hold: 5 }] : [])]); if (d.id === 'sound') c.cue('bell'); }
   function lightUp(q) { W.lightLamp(q.lamp); if (!memo.lamps.includes(q.lamp)) memo.lamps.push(q.lamp); keep(); c.cue('light'); here = null; hush = Date.now() + 4600 / Q.speed; say([t.lit], 3); }
-  function stone() { const day = store.today(); if (memo.stones.includes(day)) return; memo.stones.push(day); keep(); c.cue('wood'); const k = { v: 1.1 }; X.tween(0.8, (e) => W.setStones(D.stones | 0, memo.stones, k.v * (1 - e) * (1 - e))); say(memo.stones.length === 1 ? t.stoneFirst : t.stoneAgain, 5); }
-  function why(d) { const m = t.districts[d.id]; Q.open((b, f, close) => { Q.heading(b, m.name); m.about.forEach((s) => b.append(c.el('p', '', s))); b.append(c.el('p', 'note', t.helpBuild)); const a = c.el('a', 'act link', t.howTo); a.href = REPO + '/blob/main/CONTRIBUTING.md'; a.target = '_blank'; a.rel = 'noopener noreferrer'; f.append(a); const x = Q.button({ label: t.close }); x.addEventListener('click', () => close('ok')); f.append(x); return x; }); }
+  async function stone() { const day = store.today(); if (memo.stones.includes(day)) return; memo.stones.push(day); keep(); const sent = await town.stone(); if (dead) return; c.cue('wood'); const k = { v: 1.1 }; X.tween(0.8, (e) => W.setStones(D.stones | 0, sent ? [day] : memo.stones, k.v * (1 - e) * (1 - e))); say(!sent ? t.stoneAlone : memo.stones.length === 1 ? t.stoneFirst : t.stoneAgain, 5); }
+  function why(d) { const m = t.districts[d.id]; Q.open((b, f, close) => { Q.heading(b, m.name); m.about.forEach((s) => b.append(c.el('p', '', s))); const x = Q.button({ label: t.close }); x.addEventListener('click', () => close('ok')); f.append(x); return x; }); }
 
   // ---------- 守夜亭：坐下來，天慢慢暗，跟著十二秒一次的光呼吸 ----------
   async function sit() {
@@ -89,10 +91,10 @@ function roam(c, W, ctl) {
   function finish() { document.body.classList.remove('building'); tray.hidden = true; tray.replaceChildren(); W.ghost(null); ctl.onHover = null; mine.core.nav(); let at = [mine.ox + 12, mine.oz + 25.2]; ctl.put(at[0], at[1], 0); ctl.build(null); mode = 'walk'; acts = ''; Q.clear(); if (mine.core.count) say(t.built, 5); }
 
   // ---------- 請自己的 AI 幫忙拼：複製說明，貼回清單 ----------
-  function askAi() {
+  function askAi(want) {
     Q.open((b, f, close) => {
       Q.heading(b, t.aiTitle); t.aiLines.forEach((s) => b.append(c.el('p', '', s))); const area = (cls, label, rows, max) => { const id = 'ai-' + cls, l = c.el('label', 'lab', label), a = c.el('textarea', 'code ' + cls); l.htmlFor = a.id = id; a.rows = rows; a.maxLength = max; a.autocomplete = 'off'; a.spellcheck = false; b.append(l, a); return a; };
-      const wish = area('wish', t.aiWish, 2, 200); wish.placeholder = t.aiExample; const copy = Q.button({ label: t.aiCopy }); b.append(copy); const back = area('back', t.aiBack, 4, 200000), note = c.el('p', 'note', t.aiSafe); note.setAttribute('role', 'status'); b.append(note);
+      const wish = area('wish', t.aiWish, 2, 200); wish.placeholder = t.aiExample; if (typeof want === 'string') wish.value = want; const copy = Q.button({ label: t.aiCopy }); b.append(copy); const back = area('back', t.aiBack, 4, 200000), note = c.el('p', 'note', t.aiSafe); note.setAttribute('role', 'status'); b.append(note);
       copy.addEventListener('click', async () => { const s = ai.brief(core, wish.value.trim()); try { await navigator.clipboard.writeText(s); note.textContent = t.aiCopied; } catch { back.value = s; back.focus(); back.select(); note.textContent = t.copyHand; } });
       const go = Q.button({ label: mine.core.count ? t.aiReplace : t.aiGo }); go.addEventListener('click', () => { const r = ai.read(back.value); if (!r || !r.list.length) { note.textContent = t.aiBad; back.focus(); return; } const before = mine.core.count ? mine.core.save() : '', miss = ai.lay(mine.core, r.list) + r.bad; close('ok'); build(); undo.push(before); after(); text([{ text: fill(miss ? t.aiSome : t.aiDone, { n: mine.core.count, m: miss }), hold: 7 }]); }); f.append(go); const x = Q.button({ label: t.close }); x.addEventListener('click', () => close('ok')); f.append(x); return wish;
     });
@@ -104,14 +106,15 @@ function roam(c, W, ctl) {
       Q.heading(b, t.shareTitle); t.shareLines.forEach((s) => b.append(c.el('p', '', s))); const box = c.el('textarea', 'code'); box.readOnly = true; box.rows = 3; box.value = url; box.setAttribute('aria-label', t.linkLabel); b.append(box); const note = c.el('p', 'note', fill(t.linkSize, { n: mine.core.count, k: code.length })); note.setAttribute('role', 'status'); b.append(note, c.el('h3', '', t.giveTitle)); t.giveLines.forEach((s) => b.append(c.el('p', '', s)));
       const copy = Q.button({ label: t.copyLink }); copy.addEventListener('click', async () => { try { await navigator.clipboard.writeText(url); note.textContent = t.copied; } catch { box.focus(); box.select(); note.textContent = t.copyHand; } }); f.append(copy);
       if (navigator.share) { const s = Q.button({ label: t.sendLink }); s.addEventListener('click', () => navigator.share({ title: t.shareName, url }).catch(() => {})); f.append(s); }
-      const a = c.el('a', 'act link', t.give); a.href = `${REPO}/issues/new?title=${encodeURIComponent(t.issueTitle)}&body=${encodeURIComponent(fill(t.issueBody, { code }))}`; a.target = '_blank'; a.rel = 'noopener noreferrer'; f.append(a); const x = Q.button({ label: t.close }); x.addEventListener('click', () => close('ok')); f.append(x); return copy;
+      if (!c.me.care) { const a = Q.button({ label: t.give }); a.addEventListener('click', () => { close('ok'); town.publish(code, mine.core.count); }); f.append(a); } const x = Q.button({ label: t.close }); x.addEventListener('click', () => close('ok')); f.append(x); return copy;
     });
   }
 
   // ---------- 地圖 ----------
   let moving = false; async function travel(to) { if (moving) return; moving = true; first = false; if (sitting) rise(); if (mode === 'build') finish(); busy = true; ctl.stop(); await Q.veil(true, '#14120e').catch(() => {}); Q.clear(); acts = ''; ctl.put(...to); ctl.sit(null); X.step(0.02); W.update(0, X.time, X); await Q.veil(false).catch(() => {}); moving = busy = false; here = null; }
-  const PLACE = { temple: [0, 14, 0], bridge: [0.4, 43, Math.PI], yard: [-31, 16, -1.5], night: [37, 14.5, 1.2], sound: [42, -47, 0] };
-  async function map() { if (moving) return; const r = await openMap(c, W, { ctl, memo, place: PLACE, t }); if (r === 'wipe') { memo = store.wipe(); mine.core.clear(); mine.core.nav(); mine.redraw(); memo.lamps = []; if (R) R.list.forEach((q) => (q.on = false)); W.setStones(D.stones | 0, []); say(t.wiped); } else if (PLACE[r]) travel(PLACE[r]); }
+  const PLACE = { temple: [0, 14, 0], bridge: [0.4, 43, Math.PI], yard: [-31, 16, -1.5], night: [37, 14.5, 1.2], sound: [42, -47, 0], workshop: [-46, -51, 0], council: [0, -77, 0], grove: [0, 84, Math.PI], ferry: [23.5, 47.5, Math.PI] };
+  town = createTown(c, W, { travel, say, stones: () => W.setStones(D.stones | 0, []), build: async (want) => { await travel([mine.ox + 12, mine.oz + 25.2, 0]); askAi(want); } });
+  async function map() { if (moving) return; const r = await openMap(c, W, { ctl, memo, place: PLACE, t }); if (r === 'wipe') { memo = store.wipe(); mine.core.clear(); mine.core.nav(); mine.redraw(); memo.lamps = []; if (R) R.list.forEach((q) => (q.on = false)); W.setStones(D.stones | 0, []); say(t.wiped); } else if (r === 'self') town.self(); else if (PLACE[r]) travel(PLACE[r]); }
 
   // ---------- 開始 ----------
   function tap(x, y) {
@@ -129,7 +132,7 @@ function roam(c, W, ctl) {
     run(back) {
       memo.lamps.forEach((i) => W.lightLamp(i, true)); if (memo.mine && mine.core.load(memo.mine) >= 0) { mine.core.nav(); mine.redraw(); } if (R) R.list.forEach((q, i) => (q.on = !!(memo.ring >> i & 1))); W.setStones(D.stones | 0, memo.stones);
       const code = visit || memo.guest, got = code ? guest.core.load(code) : -1; if (got > 0) { guest.core.nav(); guest.redraw(); }
-      ctl.put(0, back ? 13 : 27, back ? Math.PI : 0); ctl.pitch = 0.09; ctl.onStep = () => c.cue('step'); ctl.onTap = tap; ctl.start(); here = W.district(ctl.x, ctl.z); timer = setInterval(() => { look(); wind(); }, 100);
+      ctl.put(0, back ? 13 : 27, back ? Math.PI : 0); ctl.pitch = 0.09; ctl.onStep = () => c.cue('step'); ctl.onTap = tap; ctl.start(); town.load(); here = W.district(ctl.x, ctl.z); timer = setInterval(() => { look(); wind(); }, 100);
       const start = [['temple', t.goTemple, () => ctl.goTo(0, 8.2, gate)], ['free', t.goFree, () => { first = false; busy = false; acts = ''; Q.acts.replaceChildren(); text(t.how.map((s) => ({ text: s, hold: 5 }))); }], ['night', t.goNight, async () => { await travel([44, 11, 0]); sit(); }, true]];
       if (visit && got > 0) { visit = null; busy = true; text([{ text: t.visit, hold: 8 }], { stay: true }); buttons([['see', t.visitGo, async () => { const q = D.districts.find((d) => d.id === 'yard'); W.lightLamp(q.lamp, true); if (!memo.lamps.includes(q.lamp)) memo.lamps.push(q.lamp); if (!memo.seen.includes('yard')) memo.seen.push('yard'); keep(); await travel([guest.ox + 12, guest.oz + 27, 0]); here = W.district(ctl.x, ctl.z); say(t.visitHere, 5); }], ['later', t.goFree, () => { busy = false; acts = ''; }, true]]); }
       else if (visit) { visit = null; say(t.visitBad, 5); } else if (!back) { busy = true; text(t.lines, { stay: true }); buttons(start); const stop = setInterval(() => { if (!first || dead) return clearInterval(stop); if (Math.hypot(ctl.x, ctl.z - 27) > 2.5) { clearInterval(stop); first = false; busy = false; } }, 200); } else say(t.back, 5);

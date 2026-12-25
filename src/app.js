@@ -4438,6 +4438,7 @@ void main(){
   // 薄雲：橫向拉長
   #ifdef WORLD
   const float KA = 0.3183099, KB = 0.9549297; // 轉一圈剛好接回來，往南看才沒有接縫
+  float azB = az < 0.0 ? az + 6.2831853 : az; if (fwidth(azB) < fwidth(az)) az = azB; // 正南方角度會跳一圈，換一個算法取樣，才不會出現一條細線
   #else
   const float KA = 0.32, KB = 0.9;
   #endif
@@ -11029,6 +11030,16 @@ void main(){ float d = length(gl_PointCoord - 0.5) * 2.0; if (d > 1.0) discard;
   async function Kh(r) {
     let e = await Q.write(r);
     if (e === null || !Sg(e)) return e;
+    if (!(await careLoop())) throw new mr("none");
+    return (
+      await Q.say(
+        We.safety.after.map((t) => ({ text: t, hold: 4.5 })),
+        { delay: 0.6 },
+      ),
+      Oo
+    );
+  }
+  async function careLoop() {
     for (
       ht.care = !0,
         document.body.classList.add("care"),
@@ -11041,17 +11052,11 @@ void main(){ float d = length(gl_PointCoord - 0.5) * 2.0; if (d > 1.0) discard;
         await wt(Q.help());
         continue;
       }
-      if (t === "leave") throw (h1(!0), new mr("none"));
+      if (t === "leave") return (h1(!0), !1);
       if (t !== "stay") continue;
       break;
     }
-    return (
-      await Q.say(
-        We.safety.after.map((t) => ({ text: t, hold: 4.5 })),
-        { delay: 0.6 },
-      ),
-      Oo
-    );
+    return !0;
   }
   async function Do(r, e, t = {}) {
     return (
@@ -11437,7 +11442,7 @@ void main(){ float d = length(gl_PointCoord - 0.5) * 2.0; if (d > 1.0) discard;
   /* 廟外的世界要用到的東西 */
   var CX = {
     get X() { return X; }, get Q() { return Q; }, get We() { return We; }, get W() { return Ee; }, get kind() { return ai; }, get audio() { return aa; }, get me() { return ht; },
-    el: dn.el, id: Ne, bi, ip, cue: (r, e) => Kt(r, e), sound: (r, e) => Wn(r, e), motes: (r, e, t) => It(r, e, t), guard: (r) => wt(r), about: () => l1(), wasText: () => c1, entered: !1,
+    el: dn.el, id: Ne, bi, ip, cue: (r, e) => Kt(r, e), sound: (r, e) => Wn(r, e), motes: (r, e, t) => It(r, e, t), guard: (r) => wt(r), about: () => l1(), care: () => careLoop(), wasText: () => c1, entered: !1,
   };
   async function Qg() {
     (It("drift", 7),

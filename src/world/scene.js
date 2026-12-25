@@ -34,7 +34,7 @@ export function createWorld(stage, copy, kit) {
     w.control = createControl(stage, w);
     // 官方建物、院子
     let id = 0;
-    for (const y of D.yards) w.yards[y.id] = makePlot(id++, y.at[0], 0, y.at[1], 1, y.id);
+    for (const y of D.yards) w.yards[y.id] = makePlot(id++, y.at[0], y.level || 0, y.at[1], 1, y.id);
     for (const d of D.districts) if (d.build) { const p = makePlot(id++, d.plot[0], d.level || 0, d.plot[1], 0, d.id); p.core.load(D.builds[d.build], false); }
     for (const c of D.plots || []) { const y = w.yards[c.yard], code = c.build ? D.builds[c.build] : c.code; if (y && y.core.load(code, !c.build) < 0) console.warn('plot', c.yard); }
     for (const p of Object.values(w.yards)) p.core.nav(); for (const p of w.builds || []) p.core.nav();
@@ -144,6 +144,10 @@ export function createWorld(stage, copy, kit) {
   }
   w.lightLamp = (i, now = false) => { w.lampLit[i] = true; const l = lampGlow[i]; if (l) { l.to = 1; if (now) l.k = 1; } for (const m of mist) if (m.d.lamp === i && m.d.state === 'open') { m.to = 0; if (now) m.k = 0; } };
   w.lampAt = (i) => lampGlow[i]?.at;
+  w.openUp = (id) => { const d = DATA.districts.find((q) => q.id === id); if (!d) return; d.state = 'open'; for (const m of mist) if (m.d === d && !closed(d)) m.to = 0; };
+  // 思念林的燈：浮在池上和池邊，四種暖色。最多六十盞，畫面不寫數字
+  let votive = []; w.lightKinds = []; const HUE = [0xffb15a, 0xffcf8a, 0xff9a66, 0xffe2b8];
+  w.setLights = (kinds) => { for (const s of votive) { scene.remove(s); own.splice(own.indexOf(s), 1); s.geometry?.dispose(); s.material?.dispose(); } votive = []; w.lightKinds = kinds.slice(-60); const g = DATA.districts.find((q) => q.id === 'grove'); if (!g || !core) return; w.lightKinds.forEach((k, i) => { const r = rng(300 + i), a = i * 2.39996, d = 0.5 + 0.42 * Math.sqrt(i) + 0.15 * r(), x = g.at[0] - 0.5 + Math.cos(a) * d, z = g.at[1] + 0.5 + Math.sin(a) * d, y = Math.max(core.ground(x, z), g.level || 0) + 0.3; const s = worldDef(kit.si(U, { color: HUE[k & 3], size: 0.62, k: 0.55, power: 2.4 })); s.position.set(x, y, z); add(s); votive.push(s); }); };
   function ringStones() {
     const d = DATA.districts.find((q) => q.ring); if (!d) return; const [cx, cz, R, n] = d.ring, g = kit.geo(core.part(T.ringstone).mesh), m = add(new InstancedMesh(g, matInst, n)), o = new Object3D(); m.frustumCulled = false; const list = [];
     for (let i = 0; i < n; i++) { const a = i / n * 6.2832 - Math.PI / 2, x = cx + Math.cos(a) * R, z = cz + Math.sin(a) * R, y = core.ground(x, z); o.position.set(x, y, z); o.rotation.set(0, -a, 0); o.scale.setScalar(0.62 + 0.38 * (1 - i / n)); o.updateMatrix(); m.setMatrixAt(i, o.matrix); core.box(x, z, 0.35, 0.35); const s = worldDef(kit.si(U, { color: 16763274, size: 1.15, k: 0, power: 2.2 })); s.position.set(x, y + 2.35 * o.scale.y, z); add(s); list.push({ s, on: false, hit: 0, at: [x, y + 1.3 * o.scale.y, z] }); }
