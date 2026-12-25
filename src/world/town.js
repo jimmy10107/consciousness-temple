@@ -20,7 +20,7 @@ export function createTown(c, W, h) {
     if (await net.key()) T.me(); return true;
   };
   const fresh = async () => { const r = await net.get('/world'); if (r.ok) { T.world = r; T.on = true; } return r.ok; };
-  const put = (p, code, pub = true) => { const ok = p.core.load(code, pub) > 0; if (!ok) p.core.clear(); p.core.nav(); p.redraw(p.lod < 0 ? 1 : p.lod); return ok; };
+  const put = (p, code, pub = true) => { const ok = p.core.load(code, pub) > 0; if (!ok) p.core.clear(); p.core.nav(); p.redraw(p.lod < 0 ? 1 : p.lod); W.shade.start(); return ok; };
   T.me = async () => { const r = await net.do('me'); if (r.ok) { mine = r; marks = r.marks || {}; } return r.ok ? r : null; };
   const board = (id) => T.world?.boards?.find((b) => b.id === id);
   T.closed = () => c.me.care;
@@ -69,7 +69,7 @@ export function createTown(c, W, h) {
     if (go) return T.land(go);
   };
   T.visit = async (id) => { const r = await net.get('/isle/' + id); let v = null; try { v = JSON.parse(r.b).v; } catch {} if (!r.ok || !v) return h.say([words(r)]); return T.land({ id, owner: null, code: v.code }); };
-  T.land = async (k) => { if (typeof k.code !== 'string' || isle.core.load(k.code) < 1) { isle.core.clear(); return h.say(t.badIsle); } T.visiting = k; isle.core.nav(); isle.redraw(0); await h.travel([50, 66.5, Math.PI]); h.say(k.look ? [t.lookAt] : [k.owner ? fill(t.hereIs, { n: k.owner === net.id ? t.you : nameOf(k.owner) }) : t.hereAny], 4); };
+  T.land = async (k) => { if (typeof k.code !== 'string' || isle.core.load(k.code) < 1) { isle.core.clear(); return h.say(t.badIsle); } T.visiting = k; isle.core.nav(); isle.redraw(0); W.shade.start(); await h.travel([50, 66.5, Math.PI]); h.say(k.look ? [t.lookAt] : [k.owner ? fill(t.hereIs, { n: k.owner === net.id ? t.you : nameOf(k.owner) }) : t.hereAny], 4); };
   T.back = () => { T.visiting = null; return h.travel([23.5, 47.5, Math.PI]); };
   T.reportIsle = () => { const k = T.visiting; return k && panel(t.report, (b, f, close, say) => { P(b, t.reportLine); b.append(report('isle', k.id, b, say)); }); };
 

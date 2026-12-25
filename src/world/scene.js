@@ -2,7 +2,7 @@
 import { BufferAttribute, BufferGeometry, DoubleSide, InstancedBufferAttribute, InstancedMesh, Mesh, Object3D, OrthographicCamera, Vector2, Vector3, WebGLRenderTarget } from 'three';
 import DATA from '../../world/world.json';
 import { initWorld, T, HALF } from './core.js';
-import { createControl } from './control.js';
+import { createControl } from './control.js'; import { createShade } from './shade.js';
 
 const pause = () => new Promise((r) => setTimeout(r, 0));
 const rng = (s) => () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) >>> 8) / 16777216;
@@ -12,10 +12,11 @@ const LAMP_Y = 1.05;
 export function createWorld(stage, copy, kit) {
   const pre = kit.precinct, U = pre.U, scene = pre.scene, coarse = stage.coarse;
   // 自己蓋的東西用另一組亮度：燈的暖光寫在 lit.a
-  const UW = { ...U, uLMax: { value: new Vector2(0.92, 1.5) }, uL1: { value: new Vector3(1.05, 0.66, 0.36) } };
+  const SKY = { uSky: { value: null }, uSkyK: { value: 0 } };
+  const UW = { ...U, ...SKY, uLMax: { value: new Vector2(0.92, 1.5) }, uL1: { value: new Vector3(1.05, 0.66, 0.36) } };
   const w = { ...pre, isWorld: true, ready: false, data: DATA, kit, night: 0, nightTo: 0, core: null, spots: [], lampLit: {}, yards: {}, ring: null, UW };
   let core, matGround, matSolid, matInst, matWater, matGrass, chunks = [], lampMeshes, lampGlow = [], mist = [], stones = null, opening = null, disposed = false, grass, rice, reeds, lastGrass = '', litLamps = [], hot = [];
-  const own = [];                                       // 這個世界加進場景的東西，收掉時一起清
+  let shadeWait = 0; const own = [];                                       // 這個世界加進場景的東西，收掉時一起清
   const add = (m) => { scene.add(m); own.push(m); return m; };
 
   w.open = () => (opening ??= build().catch((e) => { opening = null; throw e; }));
@@ -48,7 +49,8 @@ export function createWorld(stage, copy, kit) {
     // 附近的地先長好，再把石埕收邊、讓世界接上來
     stream(0, 27, 99); await pause();
     for (const p of [...Object.values(w.yards), ...(w.builds || [])]) { p.redraw(); await pause(); if (disposed) return; }
-    U.uCourt.value.set(25, 37); w.ready = true; w.update(0, stage.time, stage);
+    U.uCourt.value.set(25, 37);
+    w.shade = createShade(stage, scene, { coarse, ground: (o) => o.material === matGround, all: () => { const cut = U.uCut.value; U.uCut.value = -1; allTrees(); return () => { U.uCut.value = cut; lastTrees = ''; cullTrees(stage.cam.position, w.control.yaw); }; } }); w.shade.start(); w.shadeNow = () => { w.shade.start(); while (w.shade.busy) w.shade.step(8); SKY.uSky.value = w.shade.tex; SKY.uSkyK.value = 1; }; w.ready = true; w.update(0, stage.time, stage);
   }
   const closed = (d) => d.state !== 'open' || (d.lamp !== undefined && !w.lampLit[d.lamp]);
   w.closed = closed;
@@ -89,10 +91,10 @@ export function createWorld(stage, copy, kit) {
     m.defines = { WORLD: 1 }; return m;
   }
   function grassMat() {
-    const m = kit.Gt(U, { uEye: { value: new Vector3() }, uFar: { value: 30 } }, `attribute vec4 aAt; attribute vec3 aCol; varying vec3 vW, vC; varying float vK; uniform float uTime2, uFar; uniform vec3 uEye;
+    const m = kit.Gt(U, { ...SKY, uEye: { value: new Vector3() }, uFar: { value: 30 } }, `attribute vec4 aAt; attribute vec3 aCol; varying vec3 vW, vC; varying float vK; uniform float uTime2, uFar; uniform vec3 uEye;
       void main(){ float a = fract(aAt.w * 57.3) * 6.2832, c = cos(a), s = sin(a); vec3 p = position; p.xz = mat2(c, s, -s, c) * p.xz; float d = distance(aAt.xz, uEye.xz); p *= aAt.w * smoothstep(uFar, uFar * 0.72, d);
       float sway = sin(uTime2 * 1.1 + aAt.x * 0.7 + aAt.z * 0.5) * 0.06 + sin(uTime2 * 2.3 + aAt.x * 2.1) * 0.02; p.x += sway * position.y * position.y * 4.0; vec3 w = aAt.xyz + p; vW = w; vC = aCol; vK = position.y; gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0); }`,
-      `varying vec3 vW, vC; varying float vK; uniform vec3 uL0; uniform vec4 uLamps[8]; void main(){ float n = texture2D(uNoise, vW.xz * 0.05).r; vec3 al = vC * (0.8 + 0.5 * n), c = al * uL0 * 0.62; vec3 rd = normalize(vW - cameraPosition); c += al * uSunCol * pow(max(dot(rd, uSunDir), 0.0), 3.0) * 0.30 * vK * 2.0;
+      `varying vec3 vW, vC; varying float vK; uniform vec3 uL0; uniform vec4 uLamps[8]; uniform sampler2D uSky; uniform float uSkyK; void main(){ float n = texture2D(uNoise, vW.xz * 0.05).r; vec3 al = vC * (0.8 + 0.5 * n), c = al * uL0 * 0.62 * mix(1.0, smoothstep(-0.12, 0.92, texture2D(uSky, vec2(vW.x, -(vW.z + 4.0)) / 236.0 + 0.5).r), uSkyK * 0.8); vec3 rd = normalize(vW - cameraPosition); c += al * uSunCol * pow(max(dot(rd, uSunDir), 0.0), 3.0) * 0.30 * vK * 2.0;
       for (int i = 0; i < 8; i++) { vec4 l = uLamps[i]; if (l.w <= 0.0) break; vec3 v = l.xyz - vW; c += al * vec3(1.0, 0.62, 0.34) * l.w * 0.6 / (1.0 + 0.9 * dot(v, v)); } gl_FragColor = vec4(airOf(c, vW), 1.0); ${kit.At} }`, { side: DoubleSide });
     m.uniforms.uTime2 = U.uTime; m.defines = { WORLD: 1 }; return m;
   }
@@ -130,7 +132,7 @@ export function createWorld(stage, copy, kit) {
     const r = rng(77), low = [], high = []; for (let i = 0; i < 9000 && low.length + high.length < (coarse ? 420 : 760); i++) { const a = r() * 6.2832, d = 101 + 26 * Math.sqrt(r()), x = Math.cos(a) * d, z = Math.sin(a) * d - 6; if (Math.abs(x) > 126 || Math.abs(z) > 126) continue; const y = core.ground(x, z), gx = Math.sin(x * 0.083 + 1.7) * Math.sin(z * 0.071) + 0.5 * Math.sin(x * 0.19 + z * 0.13); if (y < 2.6 || gx < 0.05 || core.water(x, z) > -50) continue; (r() < 0.5 ? low : high).push([x, y + 0.1, z]); }
     add(leaf(low, 3, 3.3, 1.7, 4937789)); add(leaf(high, 3, 4.4, 2.1, 4344882));
   }
-  const forest = []; let lastTrees = '';
+  const forest = []; let lastTrees = ''; const allTrees = () => { const o = new Object3D(); for (const v of forest) { v.at.forEach(([x, y, z, ry, s], i) => { o.position.set(x, y, z); o.rotation.set(0, ry, 0); o.scale.setScalar(s); o.updateMatrix(); v.m.setMatrixAt(i, o.matrix); }); v.m.count = v.at.length; v.m.visible = true; v.m.instanceMatrix.needsUpdate = true; } };
   function cullTrees(cam, yaw) {                        // 背後和太遠的樹幹不送給顯示卡
     const key = `${Math.round(cam.x / 6)},${Math.round(cam.z / 6)},${Math.round(yaw * 3)}`; if (key === lastTrees) return; lastTrees = key; const o = new Object3D(), fx = Math.sin(yaw), fz = -Math.cos(yaw);
     for (const v of forest) { let n = 0; for (const [x, y, z, ry, s] of v.at) { const dx = x - cam.x, dz = z - cam.z, d = Math.hypot(dx, dz); if (d > 105 || (d > 14 && (dx * fx + dz * fz) / d < -0.05)) continue; o.position.set(x, y, z); o.rotation.set(0, ry, 0); o.scale.setScalar(s); o.updateMatrix(); v.m.setMatrixAt(n++, o.matrix); } v.m.count = n; v.m.visible = n > 0; v.m.instanceMatrix.needsUpdate = true; }
@@ -173,6 +175,7 @@ export function createWorld(stage, copy, kit) {
     const cam = s.cam.position, up = (w.above = (w.above || 0) + ((w.control.mode === 'build' ? 1 : 0) - (w.above || 0)) * Math.min(1, dt * 1.6)); U.uCut.value = up * 17; w.night += (w.nightTo - w.night) * Math.min(1, dt * 0.55); const n = w.night;
     if (n > 0.002) { kit.dg(U, 'dawn', 'night', n * 0.93); U.uL0.value.multiply(new Vector3(1 - 0.84 * n, 1 - 0.80 * n, 1 - 0.70 * n)); } U.uNight.value = n * n;
     U.uFogD.value = 0.0098 * (1 - 0.3 * n) * (1 - 0.8 * up); U.uFogH.value = 0.30; U.uFogC.value = 0.0034 * (1 - 0.6 * up); U.uFogY.value = Math.max(0, core.ground(cam.x, cam.z) - 1);
+    if (w.shade && !stage.noRender && w.shade.busy && ++shadeWait > (coarse ? 90 : 20)) { if (w.shade.step() && w.shade.ready) SKY.uSky.value = w.shade.tex; } if (SKY.uSky.value && SKY.uSkyK.value < 1) SKY.uSkyK.value = Math.min(1, SKY.uSkyK.value + dt * 0.7);
     for (const m of mist) { m.k += (m.to - m.k) * Math.min(1, dt * 0.42); if (m.k < 0.01) m.k = m.to ? m.k : 0; }
     const ms = [...mist].filter((m) => m.k > 0).sort((a, b) => Math.hypot(a.d.at[0] - cam.x, a.d.at[1] - cam.z) - Math.hypot(b.d.at[0] - cam.x, b.d.at[1] - cam.z)); for (let i = 0; i < 4; i++) { const m = ms[i]; U.uMist.value[i].set(m ? m.d.at[0] : 0, m ? m.d.at[1] : 0, m ? m.d.r * 1.12 : 1, m ? m.k : 0); }
     for (const l of lampGlow) { l.k += (l.to - l.k) * Math.min(1, dt * 0.9); l.s.visible = l.k > 0.01 && Math.hypot(l.at[0] - cam.x, l.at[2] - cam.z) < 75; l.s.material.uniforms.uK.value = l.k * (0.34 + 0.5 * n) * (0.94 + 0.06 * Math.sin(t * 2.3 + l.at[0])); }
@@ -196,7 +199,7 @@ export function createWorld(stage, copy, kit) {
   const ghostMat = kit.Gt(U, { uCol: { value: new Vector3(1, 0.86, 0.6) } }, 'varying vec3 vN; varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vN = normal; gl_Position = projectionMatrix * viewMatrix * w; }', `varying vec3 vN, vW; uniform vec3 uCol; void main(){ float f = 0.35 + 0.65 * pow(1.0 - abs(dot(normalize(vN), normalize(cameraPosition - vW))), 1.5); gl_FragColor = vec4(uCol * f, 0.42); ${kit.At} }`, { transparent: true, depthWrite: false });
   let ghost = null, ghostKey = '';
   w.ghost = (t, rot, at) => { if (ghost) ghost.visible = false; if (t === null || !at) return; const key = t + ':' + rot; if (key !== ghostKey) { if (ghost) { scene.remove(ghost); own.splice(own.indexOf(ghost), 1); ghost.geometry.dispose(); } ghost = add(new Mesh(kit.geo(core.part(t, rot).mesh), ghostMat)); ghost.renderOrder = 6; ghostKey = key; } ghost.position.set(...at); ghost.visible = true; };
-  w.dispose = () => { disposed = true; if (w.control) w.control.off(); for (const m of own) scene.remove(m); own.forEach((o) => o.traverse((m) => { m.geometry && m.geometry.dispose(); m.isInstancedMesh && m.dispose(); })); for (const m of [matGround, matSolid, matInst, matWater, matGrass, ghostMat]) m && m.dispose(); pre.dispose(); };
+  w.dispose = () => { disposed = true; if (w.control) w.control.off(); if (w.shade) w.shade.dispose(); for (const m of own) scene.remove(m); own.forEach((o) => o.traverse((m) => { m.geometry && m.geometry.dispose(); m.isInstancedMesh && m.dispose(); })); for (const m of [matGround, matSolid, matInst, matWater, matGrass, ghostMat]) m && m.dispose(); pre.dispose(); };
  
   return w;
 }

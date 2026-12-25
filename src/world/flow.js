@@ -88,7 +88,7 @@ function roam(c, W, ctl) {
   const foot = (i) => { const d = core.def(i); return rot & 1 ? [d.d, d.w] : [d.w, d.d]; }, pick = (x, y) => { const d = ctl.dir(x, y), o = X.cam.position; return mine.core.pick([o.x, o.y, o.z], [d.x, d.y, d.z]); };
   function after() { mine.redraw(0); memo.mine = mine.core.count ? mine.core.save() : ''; if (!keep()) say2(t.noStore); tray && tray.mark && tray.mark(); }
   function tapBuild(x, y) { const h = pick(x, y); if (!h) return; const before = mine.core.count ? mine.core.save() : ''; if (removing) { if (h.part < 0) return; mine.core.take(h.part); c.cue('step'); } else { const r = mine.core.put(part, h.x, h.z, h.y, rot); if (r === -2) return say2(t.full); if (r < 0) return say2(t.noRoom); c.cue('wood'); if (part === T.lamp || part === T.lantern) c.cue('light'); } undo.push(before); if (undo.length > 60) undo.shift(); W.ghost(null); after(); }
-  function finish() { document.body.classList.remove('building'); tray.hidden = true; tray.replaceChildren(); W.ghost(null); ctl.onHover = null; mine.core.nav(); let at = [mine.ox + 12, mine.oz + 25.2]; ctl.put(at[0], at[1], 0); ctl.build(null); mode = 'walk'; acts = ''; Q.clear(); if (mine.core.count) say(t.built, 5); }
+  function finish() { document.body.classList.remove('building'); tray.hidden = true; tray.replaceChildren(); W.ghost(null); ctl.onHover = null; mine.core.nav(); W.shade.start(); let at = [mine.ox + 12, mine.oz + 25.2]; ctl.put(at[0], at[1], 0); ctl.build(null); mode = 'walk'; acts = ''; Q.clear(); if (mine.core.count) say(t.built, 5); }
 
   // ---------- 請自己的 AI 幫忙拼：複製說明，貼回清單 ----------
   function askAi(want) {
@@ -136,7 +136,7 @@ function roam(c, W, ctl) {
       const start = [['temple', t.goTemple, () => ctl.goTo(0, 8.2, gate)], ['free', t.goFree, () => { first = false; busy = false; acts = ''; Q.acts.replaceChildren(); text(t.how.map((s) => ({ text: s, hold: 5 }))); }], ['night', t.goNight, async () => { await travel([44, 11, 0]); sit(); }, true]];
       if (visit && got > 0) { visit = null; busy = true; text([{ text: t.visit, hold: 8 }], { stay: true }); buttons([['see', t.visitGo, async () => { const q = D.districts.find((d) => d.id === 'yard'); W.lightLamp(q.lamp, true); if (!memo.lamps.includes(q.lamp)) memo.lamps.push(q.lamp); if (!memo.seen.includes('yard')) memo.seen.push('yard'); keep(); await travel([guest.ox + 12, guest.oz + 27, 0]); here = W.district(ctl.x, ctl.z); say(t.visitHere, 5); }], ['later', t.goFree, () => { busy = false; acts = ''; }, true]]); }
       else if (visit) { visit = null; say(t.visitBad, 5); } else if (!back) { busy = true; text(t.lines, { stay: true }); buttons(start); const stop = setInterval(() => { if (!first || dead) return clearInterval(stop); if (Math.hypot(ctl.x, ctl.z - 27) > 2.5) { clearInterval(stop); first = false; busy = false; } }, 200); } else say(t.back, 5);
-      if (__PREVIEW__ && location.hash === '#fps') meter();
+      if (__PREVIEW__ && location.hash === '#fps') { globalThis.__w = W; meter(); }
       return new Promise((r) => { done = r; });
     },
   };

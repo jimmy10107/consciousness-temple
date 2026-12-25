@@ -4658,6 +4658,9 @@ ${Dh}
 #ifdef WORLD
 uniform vec4 uLamps[8]; uniform vec2 uCourt; uniform float uCut;
 #endif
+#ifdef GROUND
+uniform sampler2D uSky; uniform float uSkyK;
+#endif
 #ifdef MIRROR
 uniform sampler2D uMirror; uniform vec4 uMirrorBox; uniform float uMirrorOn;
 #endif
@@ -4729,6 +4732,9 @@ void main(){
     alb *= 1.0 - 0.34 * wet;
   }
   vec3 col = alb * (vLit.rgb * uL0 + vLit.a * uL1);
+  #ifdef GROUND
+  col *= mix(1.0, smoothstep(-0.06, 0.92, texture2D(uSky, vec2(vW.x, -(vW.z + 4.0)) / 236.0 + 0.5).r), uSkyK);   // 顯示卡算好的天光
+  #endif
   #ifdef WORLD
   for (int i = 0; i < 8; i++) { vec4 l = uLamps[i]; if (l.w <= 0.0) break; vec3 v = l.xyz - vW; float d2 = dot(v, v); col += alb * vec3(1.0, 0.62, 0.34) * l.w * (0.3 + 0.7 * max(dot(N, v) / sqrt(d2 + 1e-4), 0.0)) / (1.0 + 0.9 * d2); }
   #endif
@@ -5065,7 +5071,7 @@ ${n}`,
           "attribute vec2 aR;",
           "attribute vec2 aR; uniform float uTimeV;",
         ),
-        `varying vec2 vUv; varying vec3 vW; varying float vR; uniform sampler2D uTex; uniform vec3 uCol, uL0; uniform float uDark;\n#ifdef WORLD\nuniform float uCut;\n#endif\nvoid main(){\n#ifdef WORLD\nif (length(vW - cameraPosition) < uCut) discard;\n#endif\nvec4 t = texture2D(uTex, vUv); if (t.a < ${a ? "0.02" : "0.42"}) discard;
+        `varying vec2 vUv; varying vec3 vW; varying float vR; uniform sampler2D uTex; uniform vec3 uCol, uL0; uniform float uDark;\n#ifdef WORLD\nuniform float uCut;\n#endif\nvoid main(){\n#ifdef WORLD\nif (length(vW - cameraPosition) < uCut) discard;\n#endif\nvec4 t = texture2D(uTex, vUv); float cut = ${a ? "0.02" : "0.42"};\n#ifdef WORLD\nif (uCut < 0.0) cut *= 0.4;   // 算天光時從很遠看，葉子縮得很小，門檻放低才擋得到光\n#endif\nif (t.a < cut) discard;
       vec3 rd = normalize(vW - cameraPosition); float back = pow(max(dot(rd, uSunDir), 0.0), 3.0);
       vec3 c = uCol * (0.35 + 0.8 * t.r) * (0.5 + 0.6 * vR) * uL0 * 0.42 * uDark + uCol * uSunCol * back * 0.30 * t.r * uDark;
       gl_FragColor = vec4(airOf(c, vW), ${a ? "min(1.0, t.a * 1.3)" : "1.0"}); ${At} }`,
