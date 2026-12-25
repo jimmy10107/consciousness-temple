@@ -44,7 +44,7 @@ await root.query("insert into temple.stone_day values ('grove', '2026-12-26', 20
 // 帳本
 { const L = (await a.get('/ledger')).list; let p = ''; const { createHash } = await import('crypto'); ok('公開帳本可以自己重算', L.length > 8 && L.every(([s, dd, w, ref, prev, h]) => { const good = prev === p && createHash('sha256').update([prev, s, dd, w, ref].join('|')).digest('hex') === h; p = h; return good; })); ok('帳本裡沒有人', !L.some((x) => [a, b, c, k].some((q) => x.includes(q.id)))); }
 // 記憶體裡留幾秒
-{ let asked = 0; const was = cur; cur = createApi({ q: (n, a) => (asked++, db.q(n, a)), origins: [O], keep: 10 }); for (let i = 0; i < 5; i++) await d.get('/world'); ok('人多時只問資料庫一次', asked === 1); await d.get('/world?v=1'); ok('剛送過東西的人看得到最新的', asked === 2); cur = was; }
+{ let asked = 0; const was = cur, d = person('203.0.113.77'); cur = createApi({ q: (n, a) => (asked++, db.q(n, a)), origins: [O], keep: 10 }); for (let i = 0; i < 5; i++) await d.get('/world'); ok('人多時只問資料庫一次', asked === 1); await d.get('/world?v=1'); ok('剛送過東西的人看得到最新的', asked === 2); cur = was; }
 // 請出去、刪掉自己
 ok('請出去', await yes(k.do('block', { who: c.id }))); ok('他的東西收起來', !(await a.get('/isles')).list.some((x) => x.owner === c.id)); ok('他不能再送', await why(c.do('card', { board: 'wish', f: ['吹風'] })) === 'blocked'); ok('刪了自己也還是出去的', await yes(c.do('forget')) && await why(c.do('card', { board: 'wish', f: ['吹風'] })) === 'blocked'); ok('不能請走顧廟的人', await why(k.do('block', { who: k.id })) === 'gone');
 await a.do('forget'); ok('刪掉自己的全部', (await root.query('select (select count(*) from temple.person where id = $1) + (select count(*) from temple.card where owner = $1) + (select count(*) from temple.isle where owner = $1) + (select count(*) from temple.mark where person = $1) n', [a.id])).rows[0].n === '0');
