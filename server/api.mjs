@@ -14,7 +14,9 @@ export const netOf = (ip) => { if (!ip.includes(':')) return ip; const [a, b = '
 const is = { id: (s) => typeof s === 'string' && ID.test(s), kind: (s) => ['isle', 'card', 'board'].includes(s), ref: (k, s) => typeof s === 'string' && (k === 'board' ? BOARD : ID).test(s), bool: (b) => typeof b === 'boolean', int: (n, a, b) => Number.isInteger(n) && n >= a && n <= b };
 const only = (v, keys) => v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length === keys.length && keys.every((k) => k in v);
 
-export function createApi({ q, origins, now = Date.now }) {
+// keep：讀取的結果在記憶體裡留幾秒，人多的時候不用每次都問資料庫。剛送過東西的人會帶 ?v=，跳過這一層
+export function createApi({ q: ask, origins, now = Date.now, keep = 0 }) {
+  const q = ask, held = new Map(), read1 = async (name, args, fresh) => { const k = name + '|' + args.join('|'), t = now(), h = held.get(k); if (keep && !fresh && h && t - h.t < keep * 1000) return h.v; const v = ask(name, args); if (keep) { if (held.size > 200) held.clear(); held.set(k, { t, v }); v.catch(() => held.delete(k)); } return v; };
   // 每個動作：[要帶的欄位, 是不是寫入, 做什麼]。回傳 null 代表格式不對
   const DO = {
     me: [[], false, (p) => q('mine', [p.id])],
@@ -48,6 +50,7 @@ export function createApi({ q, origins, now = Date.now }) {
     try {
       const u = new URL(req.url), path = u.pathname.replace(/^.*?\/(api|temple)(?=\/)/, ''), [, a, b, extra] = path.split('/'); if (extra !== undefined) return no('gone', 404);
       if (req.method === 'GET') {
+        const fresh = u.searchParams.has('v'), q = (name, args) => read1(name, args, fresh);
         const get = async (r, sec) => { r = await r; return r.ok ? send(r, 200, sec) : no(r.why, 404); };
         if (a === 'world' && b === undefined) return await get(q('world', []), 30);
         if (a === 'isles' && b === undefined) { const after = u.searchParams.get('after') || ''; return after && !ID.test(after) ? no('bad') : await get(q('isles', [after]), 30); }

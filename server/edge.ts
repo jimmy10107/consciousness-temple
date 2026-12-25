@@ -7,5 +7,5 @@ const FN = /^[a-z_]{2,24}$/;
 // 這個資料庫還放著別的東西：確認自己真的只有最小的權限，不是就不服務
 let safe: Promise<boolean> | null = null; const check = () => (safe ??= sql`select current_user as u`.then((r: any) => r[0].u === 'temple_api').catch(() => { safe = null; return false; }));
 const q = async (name: string, args: any[]) => { if (!FN.test(name)) throw new Error('name'); if (!(await check())) throw Object.assign(new Error('role'), { code: 'ROLE' }); const r = await sql.unsafe(`select temple.${name}(${args.map((_, i) => '$' + (i + 1)).join(',')}) as v`, args); return r[0].v; };
-const handle = createApi({ q, origins: (env('TEMPLE_ORIGINS') || 'https://mindtemple.dazepool.com,https://consciousness-temple-git-open-world-jimmy10107s-projects.vercel.app').split(',') });
+const handle = createApi({ q, keep: 10, origins: (env('TEMPLE_ORIGINS') || 'https://mindtemple.dazepool.com,https://consciousness-temple-git-open-world-jimmy10107s-projects.vercel.app').split(',') });
 (globalThis as any).Deno.serve({ port: +(env('PORT') || 8000) }, handle);
